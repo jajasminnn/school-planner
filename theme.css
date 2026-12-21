@@ -312,3 +312,75 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:7px}
 .sticker-pick-row{display:flex;align-items:center;gap:12px}
 .emoji-btn.sticker-btn{width:52px;height:52px;font-size:28px;border-radius:14px}
 .sticker-hint{font-size:12px;color:var(--muted)}
+
+/* ---------- My Subjects: notebooks as book covers (Large / Small / List) ---------- */
+.nb-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 22px;align-items:start}
+.nb-shelf.is-large{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:30px 26px}
+.nb-cover-card{display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;outline:0;text-align:center;min-width:0}
+.nb-cover{--c:var(--subject-color,var(--accent));position:relative;width:100%;aspect-ratio:3/4;border-radius:5px 12px 12px 5px;background:var(--c);overflow:hidden;
+  box-shadow:inset 7px 0 0 color-mix(in srgb,#000 22%,transparent),inset 9px 0 0 color-mix(in srgb,#fff 12%,transparent),0 1px 0 1px color-mix(in srgb,#000 6%,transparent),2px 3px 0 -1px var(--panel),3px 4px 0 -1px var(--line-strong),0 10px 22px -8px color-mix(in srgb,#000 35%,transparent);
+  transition:transform .2s var(--ease,ease),box-shadow .2s var(--ease,ease)}
+.nb-cover-card:hover .nb-cover,.nb-cover-card:focus-visible .nb-cover{transform:translateY(-4px) rotate(-.6deg)}
+.nb-cover-card:focus-visible .nb-cover{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:3px}
+/* cover designs */
+.cover-band{background:linear-gradient(180deg,var(--c) 0 56%,color-mix(in srgb,var(--c) 45%,#fff) 56% 61%,color-mix(in srgb,var(--c) 22%,#fff) 61% 66%,color-mix(in srgb,var(--c) 55%,#000) 66% 100%)}
+.cover-marble{background:radial-gradient(circle at 30% 40%,rgba(255,255,255,.55) 0 1.5px,transparent 2.5px) 0 0/11px 13px,radial-gradient(circle at 70% 60%,rgba(0,0,0,.22) 0 1.5px,transparent 2.5px) 4px 6px/9px 10px,radial-gradient(circle at 50% 50%,rgba(255,255,255,.3) 0 1px,transparent 2px) 2px 3px/7px 7px,var(--c)}
+.cover-elastic{background:linear-gradient(90deg,transparent 0 76%,color-mix(in srgb,var(--c) 45%,#000) 76% 82%,transparent 82%),linear-gradient(160deg,color-mix(in srgb,var(--c) 85%,#fff),var(--c))}
+.cover-dots{background:radial-gradient(circle,color-mix(in srgb,var(--c) 55%,#000) 0 1.4px,transparent 1.8px) 0 0/12px 12px,color-mix(in srgb,var(--c) 70%,#fff)}
+.cover-split{background:linear-gradient(155deg,var(--c) 0 52%,color-mix(in srgb,var(--c) 60%,#000) 52% 100%)}
+/* label on the cover */
+.nb-cover-label{position:absolute;left:18%;right:9%;top:22%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 8px 8px;background:color-mix(in srgb,#fff 92%,var(--c));border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.15);color:#2b2d31}
+.cover-band .nb-cover-label{top:16%}
+.nb-cover-icon{font-size:24px;line-height:1}
+.nb-cover-label b{font-family:var(--font-display,inherit);font-size:11px;font-weight:700;line-height:1.2;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word}
+.is-large .nb-cover-icon{font-size:34px}.is-large .nb-cover-label b{font-size:13px}
+/* name and details under the cover */
+.nb-cover-meta{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;max-width:100%}
+.nb-cover-meta h3{margin:0;font-size:13.5px;font-weight:700;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-cover-meta small{font-size:11px;color:var(--muted);line-height:1.3}
+.nb-cover-prof{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-cover-tasks{margin-top:3px;font-size:10.5px;font-weight:700;color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent);padding:2px 8px;border-radius:999px}
+.nb-cover-meta .term-tag{margin:0}
+@media(max-width:760px){
+  .nb-shelf{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:20px 14px}
+  .nb-shelf.is-large{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:24px 16px}
+  .nb-cover-label{padding:6px 5px}.nb-cover-icon{font-size:20px}.nb-cover-label b{font-size:9.5px}
+  .is-large .nb-cover-icon{font-size:28px}.is-large .nb-cover-label b{font-size:11.5px}
+  .nb-cover-meta h3{font-size:12.5px}
+  .view-seg button b{display:inline}
+}
+@media(prefers-reduced-motion:reduce){.nb-cover{transition:none}.nb-cover-card:hover .nb-cover{transform:none}}
+.nb-shelf{grid-template-columns:repeat(auto-fill,136px);justify-content:start}
+.nb-shelf.is-large{grid-template-columns:repeat(auto-fill,200px)}
+@media(max-width:760px){.nb-shelf{grid-template-columns:repeat(3,minmax(0,1fr));justify-content:stretch}.nb-shelf.is-large{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- Notebook cover choice (Edit term) ---------- */
+/* extra designs (all drawn in the notebook's cover colour --c) */
+.cover-grid{background:linear-gradient(color-mix(in srgb,#fff 28%,transparent) 1px,transparent 1px) 0 0/12px 12px,linear-gradient(90deg,color-mix(in srgb,#fff 28%,transparent) 1px,transparent 1px) 0 0/12px 12px,var(--c)}
+.cover-pinstripe{background:repeating-linear-gradient(90deg,transparent 0 9px,color-mix(in srgb,#fff 30%,transparent) 9px 11px),var(--c)}
+.cover-plain{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 88%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 85%,#000))}
+.cover-hearts{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M6 8.2c0-1.6 1.2-2.7 2.6-2.7.9 0 1.6.5 2 1.2.4-.7 1.1-1.2 2-1.2 1.4 0 2.6 1.1 2.6 2.7 0 2.4-2.9 4.2-4.6 5.6C8.9 12.4 6 10.6 6 8.2z' fill='%23fff' fill-opacity='.4'/%3E%3C/svg%3E") 0 0/22px 22px,var(--c)}
+.cover-stars{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M8 3.5l1.2 2.6 2.8.3-2.1 1.9.6 2.8L8 9.7l-2.5 1.4.6-2.8L4 6.4l2.8-.3z' fill='%23fff' fill-opacity='.45'/%3E%3Ccircle cx='18' cy='17' r='1.4' fill='%23fff' fill-opacity='.4'/%3E%3C/svg%3E") 0 0/24px 24px,var(--c)}
+/* the mini cover button at the start of each notebook row */
+.term-modal .nb-row{grid-template-columns:30px 40px minmax(0,1.2fr) minmax(0,1fr) 16px}
+@media(max-width:760px){.term-modal .nb-row{grid-template-columns:30px 40px minmax(0,1fr) 16px}}
+.cover-pick{position:relative;display:block}
+.nb-mini-cover{--c:var(--accent);width:30px;height:38px;padding:0;border:0;border-radius:3px 7px 7px 3px;cursor:pointer;display:grid;place-items:center;box-shadow:inset 4px 0 0 color-mix(in srgb,#000 22%,transparent),0 1px 3px color-mix(in srgb,#000 25%,transparent);transition:transform .15s var(--ease,ease)}
+.nb-mini-cover:hover,.nb-mini-cover[aria-expanded="true"]{transform:translateY(-2px) rotate(-3deg)}
+.nb-mini-cover:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nb-mini-cover span{min-width:16px;padding:1px 3px;border-radius:4px;background:color-mix(in srgb,#fff 88%,transparent);color:#2b2d31;font-size:10px;font-weight:800;line-height:1.3}
+/* the picker */
+.cover-pop{position:absolute;z-index:60;top:calc(100% + 6px);left:0;width:min(270px,calc(100vw - 80px));display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg,0 18px 40px rgba(0,0,0,.18))}
+.cover-pop[hidden]{display:none}
+.cover-pop.ekb-up{top:auto;bottom:calc(100% + 6px)}
+.cover-pop-title{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cover-designs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.cover-design{--c:var(--accent);aspect-ratio:3/4;width:100%;padding:0;border:0;border-radius:3px 7px 7px 3px;cursor:pointer;box-shadow:inset 4px 0 0 color-mix(in srgb,#000 20%,transparent),0 1px 2px color-mix(in srgb,#000 20%,transparent);transition:transform .12s ease}
+.cover-design:hover{transform:translateY(-2px)}
+.cover-design.active{outline:2.5px solid var(--accent);outline-offset:2px}
+.cover-design:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+.cover-colors{display:flex;flex-wrap:wrap;gap:7px}
+.cover-color{width:24px;height:24px;padding:0;border:2px solid var(--panel);border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.cover-color.active{box-shadow:0 0 0 2px var(--accent)}
+.cover-custom{position:relative;overflow:hidden;background:conic-gradient(#e5534b,#e2a03f,#e8d44d,#57ab5a,#39c5cf,#539bf5,#986ee2,#e5534b)}
+.cover-custom input{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:0;cursor:pointer;border:0;padding:0}
