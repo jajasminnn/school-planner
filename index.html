@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#367e83"><meta name="description" content="JASync — sync your studies, tasks, and goals. Schedules, deadlines, subjects, notes, and study plans in one calm place.">
 <link rel="manifest" href="manifest.json"><title>JASync — Your acads. All synced.</title>
 <link rel="icon" type="image/png" href="logo.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="theme.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"><link rel="stylesheet" href="landing.css">
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="theme.css"><script src="accent.js"></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"><link rel="stylesheet" href="landing.css">
 </head>
 <body>
 <script>
@@ -75,7 +75,7 @@ try{
               <div class="l-mock-cards">
                 <div class="l-mock-card">
                   <h4>Upcoming deadlines</h4>
-                  <div class="l-row"><i style="--c:#367e83"></i><p>Assignment 1<small>Programming 2</small></p><span class="pill warn">Today</span></div>
+                  <div class="l-row"><i style="--c:var(--accent)"></i><p>Assignment 1<small>Programming 2</small></p><span class="pill warn">Today</span></div>
                   <div class="l-row"><i style="--c:#5d7cc5"></i><p>Lab Activity 2<small>Web Development</small></p><span class="pill">2 days</span></div>
                   <div class="l-row"><i style="--c:#c77b30"></i><p>Activity 3<small>Fundamentals of Research</small></p><span class="pill success">Done</span></div>
                 </div>
@@ -83,10 +83,10 @@ try{
                   <h4>This week</h4>
                   <div class="l-week">
                     <span>M</span><span>T</span><span>W</span><span class="today">T</span><span>F</span>
-                    <em style="--c:#367e83;grid-column:1;grid-row:2">SIA</em>
+                    <em style="--c:var(--accent);grid-column:1;grid-row:2">SIA</em>
                     <em style="--c:#5d7cc5;grid-column:2;grid-row:2">Web Dev</em>
                     <em style="--c:#3b9270;grid-column:3;grid-row:3">Multi&shy;media</em>
-                    <em style="--c:#367e83;grid-column:4;grid-row:2">Lab</em>
+                    <em style="--c:var(--accent);grid-column:4;grid-row:2">Lab</em>
                     <em style="--c:#c45b64;grid-column:5;grid-row:3">Quiz</em>
                     <em style="--c:#c77b30;grid-column:2;grid-row:3">Data&shy;base Ad</em>
                   </div>
@@ -108,7 +108,7 @@ try{
         <p>Six tools that work together, so nothing slips through the cracks.</p>
       </div>
       <div class="l-features">
-        <article class="l-feature" style="--c:#367e83"><span class="l-icon">▦</span><h3>Calendar</h3><p>Month, week and agenda views for classes, exams and events. Repeat weekly classes and colour-code every subject.</p></article>
+        <article class="l-feature" style="--c:var(--accent)"><span class="l-icon">▦</span><h3>Calendar</h3><p>Month, week and agenda views for classes, exams and events. Repeat weekly classes and colour-code every subject.</p></article>
         <article class="l-feature" style="--c:#c45b64"><span class="l-icon">✓</span><h3>Tasks</h3><p>Track activities, quizzes and projects with due dates, times, priorities and status. Overdue work is flagged for you.</p></article>
         <article class="l-feature" style="--c:#5d7cc5"><span class="l-icon">▤</span><h3>My Subjects</h3><p>Every subject has its own notebook for lesson notes, with rich text, pinned lessons and file attachments.</p></article>
         <article class="l-feature" style="--c:#c77b30"><span class="l-icon">✎</span><h3>Notes</h3><p>Quick notes for everything else — ideas, reminders and to-dos you can pin and find again with quick search.</p></article>

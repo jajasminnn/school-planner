@@ -255,3 +255,4 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:7px}
 .modal .swatch{width:24px;height:24px;border-radius:7px}
 .modal .color-swatches{gap:6px}
 @media(max-width:760px){.hero-date{display:inline-flex;margin-top:14px}}
+.auth-form input:focus{border-color:var(--accent-line);box-shadow:var(--ring)}
