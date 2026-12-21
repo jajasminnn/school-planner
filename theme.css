@@ -406,3 +406,29 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:7px}
 .list-row.is-link:focus-visible{box-shadow:0 0 0 2px var(--accent) inset}
 .list-row.is-link::after{content:"›";margin-left:2px;color:var(--muted);font-size:18px;line-height:1;opacity:.55;transition:transform .15s ease,opacity .15s ease}
 .list-row.is-link:hover::after{opacity:1;transform:translateX(2px)}
+/* Change cover window: buttons always in view; compact on phones */
+.cover-modal-wrap .modal-foot{position:sticky;bottom:0;z-index:3;background:var(--panel)}
+@media(max-width:560px){
+  .cover-modal-wrap .modal-body{padding-top:14px;padding-bottom:14px}
+  .cover-modal{gap:12px}
+  .cover-modal-preview .nb-cover{width:84px}
+  .cover-modal-preview .nb-cover-label{padding:5px 4px}.cover-modal-preview .nb-cover-icon{font-size:16px}.cover-modal-preview .nb-cover-label b{font-size:8.5px}
+  .cover-modal .cover-designs{gap:7px}
+  .cover-modal-wrap .modal-foot{flex-wrap:nowrap;gap:8px}
+  .cover-modal-wrap .modal-foot button{padding-inline:12px;white-space:nowrap}
+}
+@media(max-width:560px){.cover-modal-preview .nb-cover-label{left:14%;right:6%}.cover-modal-preview .nb-cover-label b{-webkit-line-clamp:3;word-break:normal;overflow-wrap:anywhere}}
+
+/* ---------- Phones: 🎨 only while "Edit covers" is on ---------- */
+.edit-covers-btn,.edit-covers-hint{display:none}
+@media(max-width:760px){
+  .edit-covers-btn{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:8px 12px;font-size:13px}
+  .edit-covers-btn.active{background:var(--accent);color:var(--accent-ink,#fff);border-color:var(--accent)}
+  .nb-shelf:not(.editing-covers) .nb-cover-change{display:none}
+  .edit-covers-hint{display:block;margin:0 0 12px;padding:9px 12px;border-radius:10px;background:var(--accent-wash,color-mix(in srgb,var(--accent) 10%,transparent));color:var(--text);font-size:12.5px;font-weight:600}
+  .nb-shelf.editing-covers .nb-cover{animation:coverWiggle 1.6s ease-in-out infinite}
+  .nb-shelf.editing-covers .nb-cover-card:nth-child(even) .nb-cover{animation-delay:-.8s}
+}
+@keyframes coverWiggle{0%,100%{transform:rotate(-.8deg)}50%{transform:rotate(.8deg)}}
+@media(prefers-reduced-motion:reduce){.nb-shelf.editing-covers .nb-cover{animation:none}}
+@media(max-width:760px){.edit-covers-btn{min-width:122px;justify-content:center}}
