@@ -884,6 +884,8 @@ function calendarItems(key){
 }
 const calTag=e=>state.calendar.calendars?.length>1?(eventCal(e)?.emoji||'')+' ':'';
 function eventLabel(e){return `${calTag(e)}${e.start?fmtTime(e.start)+' ':''}${e.repeat&&e.repeat!=='none'?'↻ ':''}${e.title}`}
+// Same text as eventLabel, as HTML for the month/week chip: the time and repeat mark sit in their own span so narrow (phone) cells can hide them and show the title.
+function eventChipHtml(e){const when=`${e.start?fmtTime(e.start)+' ':''}${e.repeat&&e.repeat!=='none'?'↻ ':''}`;return `${esc(calTag(e))}${when?`<span class="event-when">${esc(when)}</span>`:''}${esc(e.title)}`}
 // Phones show fewer events per month cell, so re-render the calendar when crossing that width.
 const CAL_PHONE=matchMedia('(max-width:760px)');
 CAL_PHONE.addEventListener('change',()=>{if(state.view==='calendar')renderCalendar()});
@@ -920,7 +922,7 @@ function renderCalendar(){
    const cells=[], max=mode==='week'?8:(CAL_PHONE.matches?2:4);
    for(let i=0;i<count;i++){
      const d=new Date(start); d.setDate(start.getDate()+i); const k=iso(d), items=calendarItems(k).filter(matches), muted=mode==='month'&&d.getMonth()!==cursor.getMonth();
-     cells.push(`<div class="day ${muted?'muted':''} ${k===today()?'today':''}" data-day="${k}" tabindex="0" role="button"><div class="day-num"><small class="day-dow">${d.toLocaleDateString(undefined,{weekday:'short'})}</small>${d.getDate()}</div>${items.slice(0,max).map(it=>it.kind==='task'?`<button class="event task-event" data-calendar-task="${it.t.id}">📌 ${esc(it.t.task||'Untitled')}</button>`:`<button class="event" data-event="${it.e.id}" data-event-date="${k}" style="background:${tintColor(it.e.color,.22)};border-left-color:${esc(it.e.color||'#367e83')}" title="${esc(eventLabel(it.e))}${it.e.subject?' • '+esc(taskSubject(it.e.subject)):''}">${esc(eventLabel(it.e))}</button>`).join('')}${items.length>max?`<span class="pill">+${items.length-max} more</span>`:''}</div>`);
+     cells.push(`<div class="day ${muted?'muted':''} ${k===today()?'today':''}" data-day="${k}" tabindex="0" role="button"><div class="day-num"><small class="day-dow">${d.toLocaleDateString(undefined,{weekday:'short'})}</small>${d.getDate()}</div>${items.slice(0,max).map(it=>it.kind==='task'?`<button class="event task-event" data-calendar-task="${it.t.id}">📌 ${esc(it.t.task||'Untitled')}</button>`:`<button class="event" data-event="${it.e.id}" data-event-date="${k}" style="background:${tintColor(it.e.color,.22)};border-left-color:${esc(it.e.color||'#367e83')}" title="${esc(eventLabel(it.e))}${it.e.subject?' • '+esc(taskSubject(it.e.subject)):''}">${eventChipHtml(it.e)}</button>`).join('')}${items.length>max?`<span class="pill">+${items.length-max} more</span>`:''}</div>`);
    }
    body=`<div class="calendar-wrap is-${mode}"><div class="calendar-head">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="dow">${x}</div>`).join('')}</div><div class="calendar-grid ${mode==='week'?'week-grid':''}">${cells.join('')}</div></div>`;
  }

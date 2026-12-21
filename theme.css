@@ -256,3 +256,10 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:7px}
 .modal .color-swatches{gap:6px}
 @media(max-width:760px){.hero-date{display:inline-flex;margin-top:14px}}
 .auth-form input:focus{border-color:var(--accent-line);box-shadow:var(--ring)}
+/* Phone month view: day cells are ~50px wide, so let event titles wrap (up to 3 lines) instead of collapsing to "…" */
+@media(max-width:760px){
+  .calendar-grid:not(.week-grid) .event{font-size:9.5px;line-height:1.2;padding:3px 3px 3px 4px;border-left-width:2px;border-radius:5px;margin:3px 0;
+    white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;text-overflow:clip}
+}
+@media(max-width:400px){.calendar-grid:not(.week-grid) .event{font-size:9px;letter-spacing:-.01em}}
+@media(max-width:760px){.calendar-grid:not(.week-grid) .event .event-when{display:none}}
