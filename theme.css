@@ -270,3 +270,6 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:7px}
 .term-select{min-width:240px;max-width:100%}
 .term-pick-count{font-size:12px;color:var(--faint)}
 @media(max-width:760px){.term-pick-row{gap:6px}.term-pick-label{width:100%}.term-select{flex:1;min-width:0}}
+/* Task details: deadline date + time side by side */
+.tk-deadline-field{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tk-deadline-field .cell-input{flex:1 1 140px;min-width:0}
