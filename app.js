@@ -807,7 +807,12 @@ const activeTerm=()=>termById(state.settings.activeTerm)||state.settings.terms?.
 const termLabel=t=>t?(t.year||'School year')+(t.sem?' · '+t.sem:''):'';
 const termSubjects=id=>state.settings.subjects.filter(s=>s.term===id);
 // The current term's subjects; keep (optional) is a subject id already chosen elsewhere (an older task or event), kept in the list.
+function termSubjectsKeep(id,keep){const list=termSubjects(id);const k=keep&&!list.some(s=>s.id===keep)&&state.settings.subjects.find(s=>s.id===keep);return k?[...list,k]:list}
 function currentSubjects(keep){const list=termSubjects(state.settings.activeTerm);const k=keep&&!list.some(s=>s.id===keep)&&state.settings.subjects.find(s=>s.id===keep);return k?[...list,k]:list}
+// A task belongs to its subject's term; a task without a (still existing) subject counts as the current term's.
+const taskTerm=t=>state.settings.subjects.find(s=>s.id===t.subject)?.term||state.settings.activeTerm;
+// The term the Tasks page shows: the one picked there, or the current term.
+const tasksTermId=()=>{const v=$('#view-tasks')?.dataset.term;return termById(v)?v:state.settings.activeTerm};
 function syncSubjects(){ensureTerms();state.tasks.meta=state.tasks.meta||{};state.tasks.meta.subjects=state.settings.subjects.map(s=>({id:s.id,name:s.name}));state.notes.subjects=state.notes.subjects||{};state.settings.subjects.forEach(s=>{if(!state.notes.subjects[s.id])state.notes.subjects[s.id]={id:s.id,name:s.name,body:'',notes:[]};state.notes.subjects[s.id].name=s.name});}
 function toast(t,ms=1800){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms)}
 function openModal(title,body,actions=''){const root=$('#modalRoot');root.innerHTML=`<div class="modal-backdrop" id="backdrop"><div class="modal"><div class="modal-head"><h2>${title}</h2><button class="icon-btn" data-close>×</button></div><div class="modal-body">${body}</div>${actions?`<div class="modal-foot">${actions}</div>`:''}</div></div>`;$('#backdrop').addEventListener('click',e=>{if(e.target.id==='backdrop'||e.target.closest('[data-close]'))root.innerHTML=''})}
@@ -1003,23 +1008,126 @@ function exportCalendarModal(){
    $('#modalRoot').innerHTML='';toast(`Exported ${items.length} item${items.length===1?'':'s'}`);
  };
 }
+// ---- Tasks page: "My Tasks" — filters, status summary cards, a clean table (or cards) and pages ----
+const STATUS_LABEL={'Not Started':'To Do','In Progress':'In Progress','Done':'Completed'};
+const statusClass=s=>({'In Progress':'progress','Done':'done'}[s]||'todo');
+// Table or Cards is a per-browser-session choice; phones start on Cards.
+const TASKS_VIEW_KEY='jasync-tasks-view';
+function tasksView(){let v='';try{v=sessionStorage.getItem(TASKS_VIEW_KEY)||''}catch{}return v==='cards'||v==='table'?v:(innerWidth<761?'cards':'table')}
+const isOverdue=t=>t.status!=='Done'&&!!t.due&&(t.due<today()||(t.due===today()&&!!t.time&&new Date(t.due+'T'+t.time)<new Date()));
+const WHEN_OPTS=[['','All time'],['overdue','Overdue'],['today','Due today'],['week','Next 7 days'],['month','Next 30 days'],['none','No due date']];
+function matchesWhen(t,w){
+ if(!w)return true;if(w==='none')return !t.due;if(!t.due)return false;if(w==='overdue')return isOverdue(t);
+ const d=Math.round((parse(t.due)-parse(today()))/86400000);
+ return w==='today'?d===0:w==='week'?d>=0&&d<=7:w==='month'?d>=0&&d<=30:true;
+}
+// Tasks whose Details panel is open; kept across re-renders.
+const openTaskDetails=new Set();
+const TK_TABLE_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9.5 9.5v10"/></svg>';
+const TK_CARDS_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7.5" height="7.5" rx="2"/><rect x="13" y="4" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/></svg>';
+const TK_SEARCH_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
 function renderTasks(){
  const root=$('#view-tasks');
- const q=(root.dataset.q||'').toLowerCase();
- const status=root.dataset.status||'';
- const pri=root.dataset.pri||'';
- const active=state.settings.subjects.some(s=>s.id===root.dataset.sheet)?root.dataset.sheet:'all';
- const base=state.tasks.tasks.filter(t=>(active==='all'||t.subject===active)&&(!q||(`${t.task} ${taskSubject(t.subject)} ${t.notes||''} ${t.resources||''} ${t.submission||''}`).toLowerCase().includes(q))&&(!status||t.status===status)&&(!pri||t.priority===pri)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
- const subjectTabs=[`<button class="sheet-tab ${active==='all'?'active':''}" data-task-sheet="all">All tasks <span>${state.tasks.tasks.length}</span></button>`,...currentSubjects(active==='all'?'':active).map(s=>`<button class="sheet-tab ${active===s.id?'active':''}" data-task-sheet="${s.id}">${esc(s.name||'Unnamed subject')} <span>${state.tasks.tasks.filter(t=>t.subject===s.id).length}</span></button>`)].join('');
- root.innerHTML=`
- <div class="task-page-head"><div><div class="eyebrow">Task tracker</div><h2>Organized like a spreadsheet, easier to use</h2><p>Each subject has its own sheet, so you can track requirements without mixing everything together.</p></div><button class="primary" data-add-task>+ Add task</button></div>
- <div class="task-sheet-tabs" role="tablist">${subjectTabs}</div>
- <div class="toolbar task-tools"><input class="input" id="taskSearch" value="${esc(q)}" placeholder="Search this sheet…"><select class="select" id="taskStatus"><option value="">All statuses</option>${['Not Started','In Progress','Done'].map(x=>`<option ${status===x?'selected':''}>${x}</option>`).join('')}</select><select class="select" id="taskPriority"><option value="">All priorities</option>${['High','Medium','Low'].map(x=>`<option ${pri===x?'selected':''}>${x}</option>`).join('')}</select><span class="grow"></span><span class="pill">${base.length} shown</span><button class="ghost" data-clear-done>Clear completed</button></div>
- <div class="card task-sheet-card"><div class="sheet-caption"><div><b>${active==='all'?'All Subjects':esc(taskSubject(active))}</b><span>Type straight into any cell, just like a spreadsheet — it saves automatically.</span></div><span class="pill">Auto-saved</span></div>
- <div class="sheet-scroll-wrap"><div class="sheet-scroll" tabindex="0" aria-label="Task table — scroll sideways to see more columns"><table class="task-sheet"><thead><tr><th>Subject & Tasks</th><th>TYPE</th><th>DATE ASSIGNED</th><th>DUE DATE</th><th>DEADLINE</th><th>PRIORITY</th><th>PROGRESS / STATUS</th><th>DAYS LEFT</th><th>NOTES / LINK</th><th>TYPE OF SUBMISSION</th><th>NOTES AND RESOURCES</th><th class="actions-col"></th></tr></thead><tbody>${base.map(taskRow).join('')||`<tr><td colspan="12"><div class="empty">No tasks in this sheet yet. Click <b>+ Add task</b> to create one.</div></td></tr>`}</tbody></table></div></div></div>`;
+ const q=(root.dataset.q||'').toLowerCase().trim(),status=root.dataset.status||'',pri=root.dataset.pri||'',when=root.dataset.when||'';
+ const termId=tasksTermId(),term=termById(termId),cur=state.settings.activeTerm,subs=termSubjects(termId);
+ root.dataset.term=termId;
+ const termTasks=state.tasks.tasks.filter(t=>taskTerm(t)===termId);
+ const active=subs.some(s=>s.id===root.dataset.sheet)?root.dataset.sheet:'all';
+ root.dataset.sheet=active;
+ const scoped=termTasks.filter(t=>(active==='all'||t.subject===active)&&(!q||`${t.task} ${taskSubject(t.subject)} ${t.type||''} ${t.notes||''} ${t.resources||''} ${t.submission||''}`.toLowerCase().includes(q)));
+ const counts={todo:scoped.filter(t=>(t.status||'Not Started')==='Not Started').length,progress:scoped.filter(t=>t.status==='In Progress').length,done:scoped.filter(t=>t.status==='Done').length,overdue:scoped.filter(isOverdue).length};
+ const list=scoped.filter(t=>(!status||(t.status||'Not Started')===status)&&(!pri||(t.priority||'Medium')===pri)&&matchesWhen(t,when))
+  .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.time||'24:00').localeCompare(b.time||'24:00'));
+ const size=[10,20,50].includes(+root.dataset.size)?+root.dataset.size:10;
+ const pages=Math.max(1,Math.ceil(list.length/size));
+ let page=Math.min(Math.max(1,+root.dataset.page||1),pages);
+ // jump: show the page holding this task (a new task, or one opened from the calendar).
+ const jump=root.dataset.jump;if(jump){const i=list.findIndex(t=>t.id===jump);if(i>-1)page=Math.floor(i/size)+1;delete root.dataset.jump}
+ root.dataset.page=page;
+ const shown=list.slice((page-1)*size,page*size),view=tasksView();
+ const sel=(id,label,opts,val)=>`<select class="tk-select" id="${id}" aria-label="${label}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===val?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+ const termOpts=[...state.settings.terms].reverse().map(t=>[t.id,`${t.sticker||'📚'} ${termLabel(t)}${t.id===cur?' ⭐':''}`]).concat([['__new','＋ New term…']]);
+ const subjOpts=[['all','All subjects'],...subs.map(s=>[s.id,`${subjectIcon(s)} ${s.name||'Unnamed subject'}`])];
+ const stat=(key,label,n,on)=>`<button type="button" class="tk-stat tk-${key} ${on?'active':''}" data-tk-stat="${key}" aria-pressed="${on}" title="${on?'Show all again':'Show only '+label.toLowerCase()}"><span>${label}</span><b>${n}</b></button>`;
+ const filtered=!!(q||status||pri||when||active!=='all');
+ let body;
+ if(!shown.length)body=`<div class="card tk-empty"><div class="tk-empty-icon" aria-hidden="true">${subs.length?(filtered?'🔎':'📝'):'📓'}</div><h3>${subs.length?(filtered?'No tasks match':'No tasks yet'):'No subjects in this term yet'}</h3><p>${subs.length?(filtered?'Try another filter or search word.':'Click <b>＋ Create New Task</b> to add your first one.'):'Add notebooks for this term in <b>My Subjects</b> first.'}</p>${filtered?'<button type="button" class="ghost" data-tk-clear-filters>Clear filters</button>':''}</div>`;
+ else if(view==='cards')body=`<div class="tk-cards">${shown.map(taskCardHtml).join('')}</div>`;
+ else body=`<div class="card tk-table-card"><div class="sheet-scroll-wrap"><div class="sheet-scroll" tabindex="0" aria-label="Tasks table"><table class="tk-table"><thead><tr><th class="tk-check-col"><span class="sr-only">Done</span></th><th>Task title</th><th>Subject</th><th>Due date &amp; time</th><th>Status</th><th>Priority</th><th class="tk-act-col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${shown.map(taskRow).join('')}</tbody></table></div></div></div>`;
+ const nums=[];for(let i=1;i<=pages;i++){if(pages<=7||i===1||i===pages||Math.abs(i-page)<=1)nums.push(i);else if(nums[nums.length-1]!=='…')nums.push('…')}
+ const foot=list.length?`<div class="tk-foot"><div class="tk-pages" role="group" aria-label="Pages"><button type="button" class="tk-page" data-tk-page="${page-1}" ${page<=1?'disabled':''} aria-label="Previous page">‹</button>${nums.map(n=>n==='…'?'<span class="tk-gap">…</span>':`<button type="button" class="tk-page ${n===page?'active':''}" data-tk-page="${n}" ${n===page?'aria-current="page"':''}>${n}</button>`).join('')}<button type="button" class="tk-page" data-tk-page="${page+1}" ${page>=pages?'disabled':''} aria-label="Next page">›</button></div><span class="grow"></span><span class="tk-total">Total ${list.length} task${list.length===1?'':'s'}</span>${sel('tkSize','Tasks per page',[10,20,50].map(n=>[String(n),'Show '+n]),String(size))}</div>`:'';
+ root.innerHTML=`<div class="tk-head"><div><span class="eyebrow">Task tracker</span><h2>My Tasks</h2></div><div class="tk-create"><button type="button" class="primary tk-create-main" data-add-task ${subs.length?'':'disabled'}>＋ Create New Task</button><button type="button" class="primary tk-create-more" data-tk-menu aria-haspopup="true" aria-expanded="false" aria-label="More task actions">▾</button><div class="tk-menu" role="menu" hidden><button type="button" role="menuitem" data-clear-done>🧹 Clear completed in this term</button><button type="button" role="menuitem" data-tk-goto-subjects>📓 Manage subjects &amp; terms</button></div></div></div>
+ <div class="tk-toolbar"><div class="seg tk-view" role="group" aria-label="Tasks view"><button type="button" class="${view==='table'?'active':''}" data-tk-view="table" aria-pressed="${view==='table'}" title="Table view" aria-label="Table view">${TK_TABLE_ICON}</button><button type="button" class="${view==='cards'?'active':''}" data-tk-view="cards" aria-pressed="${view==='cards'}" title="Cards view" aria-label="Cards view">${TK_CARDS_ICON}</button></div>${sel('tkTerm','School term',termOpts,termId)}${sel('tkSubject','Subject',subjOpts,active)}${sel('tkWhen','Due date',WHEN_OPTS,when)}${sel('tkStatus','Status',[['','All status'],...STATUSES.map(s=>[s,STATUS_LABEL[s]])],status)}${sel('tkPriority','Priority',[['','All priority'],...PRIORITIES.map(p=>[p,p])],pri)}<label class="tk-search">${TK_SEARCH_ICON}<input id="taskSearch" value="${esc(root.dataset.q||'')}" placeholder="Search task / subject" aria-label="Search tasks" autocomplete="off"></label></div>
+ ${termId!==cur?`<div class="term-tip task-term-note"><span>📦 You're looking at <b>${esc(termLabel(term))}</b>, a past term. Its tasks are kept safe here.</span><button type="button" class="link-btn" data-task-make-current>⭐ Make it my current term</button></div>`:''}
+ <div class="tk-stats">${stat('todo','To Do',counts.todo,status==='Not Started')}${stat('progress','In Progress',counts.progress,status==='In Progress')}${stat('done','Completed',counts.done,status==='Done')}${stat('overdue','Overdue',counts.overdue,when==='overdue')}</div>
+ ${body}${foot}`;
  root.querySelectorAll('.task-name').forEach(autoGrow);
  setupSheetScroll(root);
 }
+// Pieces shared by the table row and the card. Every editable control has data-field and sits inside
+// an element with data-task-id, so the existing input/change handlers save it.
+function taskSubjectHtml(t){
+ const list=termSubjectsKeep(taskTerm(t),t.subject),s=state.settings.subjects.find(x=>x.id===t.subject);
+ return `<div class="tk-subject" style="--subject-color:${subjectColor(t.subject)}"><span class="tk-subject-icon" aria-hidden="true">${s?subjectIcon(s):'📁'}</span><select class="cell-select tk-subject-select" data-field="subject" aria-label="Subject">${s?'':'<option value="" selected>No subject</option>'}${list.map(x=>`<option value="${x.id}" ${x.id===t.subject?'selected':''}>${esc(x.name||'Unnamed subject')}</option>`).join('')}</select></div>`;
+}
+const taskStatusHtml=t=>`<span class="tk-pill-wrap st-${statusClass(t.status)}"><select class="tk-pill tk-status" data-field="status" aria-label="Status">${STATUSES.map(x=>`<option value="${x}" ${x===(t.status||'Not Started')?'selected':''}>${STATUS_LABEL[x]}</option>`).join('')}</select></span>`;
+const taskPriorityHtml=t=>`<select class="tk-pill tk-pri pri-${String(t.priority||'Medium').toLowerCase()}" data-field="priority" aria-label="Priority">${PRIORITIES.map(x=>`<option ${x===(t.priority||'Medium')?'selected':''}>${x}</option>`).join('')}</select>`;
+// Due date with the deadline time and how long is left underneath (one column, like the sample).
+const taskDueHtml=t=>{const [days,dc]=taskDays(t);return `<div class="tk-due"><input class="cell-input tk-date" type="date" data-field="due" value="${esc(t.due||'')}" aria-label="Due date"><div class="tk-due-sub">${clockFieldHtml('tf-'+t.id,t.time||'','Deadline time','Edit deadline time')}${t.status==='Done'||!t.due?'':`<span class="tk-days ${dc}">${days.replace(/ · .*$/,'')}</span>`}</div></div>`};
+function taskMenuHtml(t){
+ const isUrl=/^https?:\/\//i.test(t.link||''),open=openTaskDetails.has(t.id);
+ return `<div class="tk-more"><button type="button" class="tk-dots" data-tk-more aria-haspopup="true" aria-expanded="false" aria-label="More for this task" title="More">⋮</button><div class="tk-menu" role="menu" hidden><button type="button" role="menuitem" data-tk-details="${t.id}">📝 ${open?'Hide details':'Details &amp; notes'}</button>${isUrl?`<a role="menuitem" href="${esc(t.link)}" target="_blank" rel="noopener">↗ Open link</a>`:''}<button type="button" role="menuitem" class="tk-menu-danger" data-del-task="${t.id}">🗑 Delete task</button></div></div>`;
+}
+function taskDetailsHtml(t){
+ const isUrl=/^https?:\/\//i.test(t.link||'');
+ return `<div class="tk-details"><div class="tk-field"><span>Type</span><select class="cell-select" data-field="type">${TASK_TYPES.map(x=>`<option ${x===(t.type||'Activity')?'selected':''}>${x}</option>`).join('')}</select></div><div class="tk-field"><span>Date assigned</span><input class="cell-input" type="date" data-field="assigned" value="${esc(t.assigned||'')}"></div><div class="tk-field"><span>Type of submission</span>${submissionCellHtml(t)}</div><div class="tk-field"><span>Link or note</span><div class="link-cell"><input class="cell-input" data-field="link" value="${esc(t.link||'')}" placeholder="Paste a link or a short note">${isUrl?`<a class="sheet-link-btn" href="${esc(t.link)}" target="_blank" rel="noopener" title="Open link">↗</a>`:''}</div></div><div class="tk-field wide"><span>Teacher instructions / notes</span><textarea class="cell-textarea" data-field="notes" rows="3" placeholder="Instructions, reminders, requirements…">${esc(t.notes||'')}</textarea></div><div class="tk-field wide"><span>Notes and resources</span><input class="cell-input" data-field="resources" value="${esc(t.resources||'')}" placeholder="Books, sites, reminders"></div></div>`;
+}
+const taskCheckHtml=t=>`<input class="task-check" type="checkbox" data-taskdone="${t.id}" ${t.status==='Done'?'checked':''} aria-label="Mark as done">`;
+const taskTitleHtml=t=>`<textarea class="cell-input task-name" data-field="task" rows="1" placeholder="Task or requirement" aria-label="Task title">${esc(t.task||'')}</textarea>`;
+function taskRow(t){
+ const done=t.status==='Done';
+ return `<tr class="tk-row ${done?'row-done':''} ${isOverdue(t)?'is-overdue':''}" data-task-id="${t.id}"><td class="tk-check-col">${taskCheckHtml(t)}</td><td class="tk-title-cell">${taskTitleHtml(t)}<span class="tk-type">${esc(t.type||'Activity')}</span></td><td>${taskSubjectHtml(t)}</td><td>${taskDueHtml(t)}</td><td>${taskStatusHtml(t)}</td><td>${taskPriorityHtml(t)}</td><td class="tk-act-col">${taskMenuHtml(t)}</td></tr>${openTaskDetails.has(t.id)?`<tr class="tk-details-row" data-task-id="${t.id}"><td></td><td colspan="6">${taskDetailsHtml(t)}</td></tr>`:''}`;
+}
+function taskCardHtml(t){
+ const done=t.status==='Done';
+ return `<article class="tk-card ${done?'row-done':''} ${isOverdue(t)?'is-overdue':''}" data-task-id="${t.id}" style="--subject-color:${subjectColor(t.subject)}"><div class="tk-card-top">${taskCheckHtml(t)}<div class="tk-card-title">${taskTitleHtml(t)}<span class="tk-type">${esc(t.type||'Activity')}</span></div>${taskMenuHtml(t)}</div>${taskSubjectHtml(t)}<div class="tk-card-row">${taskDueHtml(t)}</div><div class="tk-card-row">${taskStatusHtml(t)}${taskPriorityHtml(t)}</div>${openTaskDetails.has(t.id)?taskDetailsHtml(t):''}</article>`;
+}
+// A task's ⋮ menu floats above the page so the table's scroll area can't cut it off; it opens upward near the bottom.
+function placeTaskMenu(btn,m){
+ if(!btn.matches('[data-tk-more]'))return;
+ const r=btn.getBoundingClientRect();
+ Object.assign(m.style,{position:'fixed',right:'auto',left:'0px',top:'0px'});
+ const w=m.offsetWidth,h=m.offsetHeight;
+ m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';
+ m.style.top=(r.bottom+6+h>innerHeight-8?Math.max(8,r.top-6-h):r.bottom+6)+'px';
+}
+addEventListener('scroll',()=>{if($('#view-tasks .tk-more .tk-menu:not([hidden])'))closeTaskMenus()},true);
+addEventListener('resize',()=>closeTaskMenus());
+function closeTaskMenus(except){$$('#view-tasks .tk-menu:not([hidden])').forEach(m=>{if(m===except)return;m.hidden=true;m.parentElement.querySelector('[aria-expanded]')?.setAttribute('aria-expanded','false')})}
+document.addEventListener('click',e=>{
+ const root=$('#view-tasks');
+ const tog=e.target.closest('#view-tasks [data-tk-menu],#view-tasks [data-tk-more]');
+ if(tog){const m=tog.parentElement.querySelector('.tk-menu'),open=m.hidden;closeTaskMenus(m);m.hidden=!open;tog.setAttribute('aria-expanded',String(open));if(open){placeTaskMenu(tog,m);m.querySelector('button,a')?.focus()}return}
+ closeTaskMenus();
+ if(!e.target.closest('#view-tasks'))return;
+ const v=e.target.closest('[data-tk-view]');if(v){try{sessionStorage.setItem(TASKS_VIEW_KEY,v.dataset.tkView)}catch{}renderTasks();return}
+ const st=e.target.closest('[data-tk-stat]');
+ if(st){const k=st.dataset.tkStat;if(k==='overdue'){root.dataset.when=root.dataset.when==='overdue'?'':'overdue';root.dataset.status=''}else{const val={todo:'Not Started',progress:'In Progress',done:'Done'}[k];root.dataset.status=root.dataset.status===val?'':val;if(root.dataset.when==='overdue')root.dataset.when=''}root.dataset.page=1;renderTasks();$(`[data-tk-stat="${k}"]`)?.focus();return}
+ const pg=e.target.closest('[data-tk-page]');if(pg){root.dataset.page=pg.dataset.tkPage;renderTasks();root.querySelector('.tk-stats')?.scrollIntoView({block:'nearest'});return}
+ const det=e.target.closest('[data-tk-details]');if(det){const id=det.dataset.tkDetails;if(openTaskDetails.has(id))openTaskDetails.delete(id);else openTaskDetails.add(id);renderTasks();return}
+ if(e.target.closest('[data-tk-clear-filters]')){root.dataset.q='';root.dataset.status='';root.dataset.pri='';root.dataset.when='';root.dataset.sheet='all';root.dataset.page=1;renderTasks();return}
+ if(e.target.closest('[data-tk-goto-subjects]'))return setView('subjects');
+ if(e.target.closest('[data-task-make-current]')){const t=termById(tasksTermId());if(t){state.settings.activeTerm=t.id;save();renderTasks();toast(`⭐ ${termLabel(t)} is now your current term`)}}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#view-tasks .tk-menu:not([hidden])')){const m=$('#view-tasks .tk-menu:not([hidden])');closeTaskMenus();m.parentElement.querySelector('[aria-expanded]')?.focus()}});
+document.addEventListener('change',e=>{
+ const id=e.target.id,root=$('#view-tasks');
+ const key={tkSubject:'sheet',tkWhen:'when',tkStatus:'status',tkPriority:'pri',tkSize:'size'}[id];
+ if(id==='tkTerm'){if(e.target.value==='__new'){e.target.value=root.dataset.term;return termModal()}root.dataset.term=e.target.value;root.dataset.sheet='all'}
+ else if(key)root.dataset[key]=e.target.value;
+ else return;
+ root.dataset.page=1;renderTasks();$('#'+id)?.focus();
+});
 // Tasks table scrolls sideways inside its own container (styled scrollbar in styles.css). Edge fades show
 // while more columns are hidden in that direction; the left one starts after the sticky first column.
 let sheetResizeObserver=null;
@@ -1045,35 +1153,17 @@ function submissionCellHtml(t,forceOther){
  const selVal=showOther?'Other':(known?t.submission:'');
  return `<div class="submission-cell"><select class="cell-select" data-field="submission"><option value="" ${selVal===''?'selected':''}>Choose…</option>${SUBMISSION_TYPES.map(x=>`<option ${selVal===x?'selected':''}>${x}</option>`).join('')}<option value="Other" ${selVal==='Other'?'selected':''}>Other</option></select>${showOther?`<input class="cell-input" data-field="submissionOther" value="${esc(t.submission)}" placeholder="Type submission method">`:''}</div>`;
 }
-function taskRow(t){
- const [days,dc]=taskDays(t);
- const isUrl=/^https?:\/\//i.test(t.link||'');
- return `<tr class="${t.status==='Done'?'row-done':''}" data-task-id="${t.id}">
- <td><div class="sheet-task"><input class="task-check" type="checkbox" data-taskdone="${t.id}" ${t.status==='Done'?'checked':''}><div class="sheet-task-main"><select class="cell-select" data-field="subject">${currentSubjects(t.subject).map(s=>`<option value="${s.id}" ${s.id===t.subject?'selected':''}>${esc(s.name||'Unnamed subject')}</option>`).join('')}</select><textarea class="cell-input task-name" data-field="task" rows="1" placeholder="Task or requirement — paste full instructions here">${esc(t.task)}</textarea></div></div><div class="row-details" id="details-${t.id}"><label>Teacher instructions / notes</label><textarea class="cell-textarea" data-field="notes" rows="3" placeholder="Instructions, reminders, requirements…">${esc(t.notes||'')}</textarea></div></td>
- <td><select class="cell-select" data-field="type">${TASK_TYPES.map(x=>`<option ${x===(t.type||'Activity')?'selected':''}>${x}</option>`).join('')}</select></td>
- <td><input class="cell-input" type="date" data-field="assigned" value="${esc(t.assigned||'')}"></td>
- <td><input class="cell-input" type="date" data-field="due" value="${esc(t.due||'')}"></td>
- <td>${clockFieldHtml('tf-'+t.id,t.time||'','Deadline time','Edit deadline time')}</td>
- <td><select class="cell-select priority ${String(t.priority||'Medium').toLowerCase()}" data-field="priority">${PRIORITIES.map(x=>`<option ${x===(t.priority||'Medium')?'selected':''}>${x}</option>`).join('')}</select></td>
- <td><select class="sheet-status" data-field="status">${STATUSES.map(x=>`<option ${t.status===x?'selected':''}>${x}</option>`).join('')}</select></td>
- <td><span class="pill ${dc}">${days}</span></td>
- <td><div class="link-cell"><input class="cell-input" data-field="link" value="${esc(t.link)}" placeholder="Paste link or note">${isUrl?`<a class="sheet-link-btn" href="${esc(t.link)}" target="_blank" rel="noopener" title="Open link">↗</a>`:''}</div></td>
- <td>${submissionCellHtml(t)}</td>
- <td><input class="cell-input" data-field="resources" value="${esc(t.resources)}" placeholder="Books, sites, reminders"></td>
- <td class="act"><button class="more-btn" data-row-details="${t.id}" title="More notes" aria-label="More notes">•••</button><button class="more-btn" data-del-task="${t.id}" title="Delete task" aria-label="Delete task">✕</button></td>
- </tr>`;
-}
 function addTaskRow(){
  setView('tasks');
  const root=$('#view-tasks');
  const sheet=root.dataset.sheet||'all';
- const subject=state.settings.subjects.some(s=>s.id===sheet)?sheet:(currentSubjects()[0]?.id||state.settings.subjects[0]?.id||'');
+ const subject=termSubjects(tasksTermId()).some(s=>s.id===sheet)?sheet:(termSubjects(tasksTermId())[0]?.id||currentSubjects()[0]?.id||'');
  const t={id:uid('t'),subject,task:'',type:'Activity',assigned:today(),due:'',time:'',priority:'Medium',status:'Not Started',link:'',submission:'',notes:'',resources:''};
  state.tasks.tasks.push(t);
- root.dataset.q='';root.dataset.status='';root.dataset.pri='';
+ root.dataset.q='';root.dataset.status='';root.dataset.pri='';root.dataset.when='';root.dataset.jump=t.id;
  save();
  renderTasks();
- const input=document.querySelector(`tr[data-task-id="${t.id}"] input[data-field="task"]`);
+ const input=document.querySelector(`[data-task-id="${t.id}"] [data-field="task"]`);
  if(input){input.scrollIntoView({block:'center'});input.focus()}
 }
 // Opens Tasks on the row for task id (from a calendar click): keeps the current sheet if the task is on it,
@@ -1083,7 +1173,7 @@ function goToTask(id){
  const root=$('#view-tasks');
  if(t){
   if(root.dataset.sheet&&root.dataset.sheet!=='all'&&root.dataset.sheet!==t.subject)root.dataset.sheet='all';
-  root.dataset.q='';root.dataset.status='';root.dataset.pri='';
+  root.dataset.q='';root.dataset.status='';root.dataset.pri='';root.dataset.when='';root.dataset.term=taskTerm(t);root.dataset.jump=id;
  }
  setView('tasks');
  const row=t&&root.querySelector(`tr[data-task-id="${id}"]`);if(!row)return;
@@ -1186,7 +1276,7 @@ function termModal(term=null,{addOne=false}={}){
   gone.forEach(s=>delete state.notes.subjects[s.id]);
   if(gone.length)state.settings.subjects=state.settings.subjects.filter(s=>!gone.includes(s));
   if(makeCurrent)state.settings.activeTerm=t.id;
-  $('#view-subjects').dataset.term=t.id;
+  $('#view-subjects').dataset.term=t.id;$('#view-tasks').dataset.term=t.id;$('#view-tasks').dataset.sheet='all';
   syncSubjects();save();$('#modalRoot').innerHTML='';render();
   toast(editing?'Term updated ✨':`🎉 ${termLabel(t)} is ready!`);
  };
@@ -1830,16 +1920,16 @@ if(attRemove){
  return;
 }
 // Task deadline time: the same clock picker as the event form (rows re-render, so this is delegated).
-const taskTime=e.target.closest('tr[data-task-id] .clock-field');
+const taskTime=e.target.closest('[data-task-id] .clock-field');
 if(taskTime){openTimePicker(taskTime,{suggest:()=>'23:59'});return}
 const accSwatch=e.target.closest('[data-accent-swatch]');
 if(accSwatch){state.settings.accent=accSwatch.dataset.accentSwatch;applyAccentColor(state.settings.accent);save();renderSettings();return}
-const sheet=e.target.closest('[data-task-sheet]');if(sheet){$('#view-tasks').dataset.sheet=sheet.dataset.taskSheet;renderTasks();return}const detail=e.target.closest('[data-row-details]');if(detail){const d=$('#details-'+detail.dataset.rowDetails);if(d)d.classList.toggle('show');return}const go=e.target.closest('[data-go]');if(go)return setView(go.dataset.go);const sub=e.target.closest('[data-subject]');if(sub){state.selectedSubject=sub.dataset.subject;state.selectedNote=null;setView('subjects');renderNotebook();return}const calDay=e.target.closest('.calendar-grid [data-day]');if(calDay&&(CAL_PHONE.matches||!e.target.closest('[data-event],[data-calendar-task]')))return dayModal(calDay.dataset.day);const addDay=e.target.closest('[data-add-event-day]');if(addDay)return eventModal(null,addDay.dataset.addEventDay);{const calTask=e.target.closest('[data-calendar-task]');if(calTask)return goToTask(calTask.dataset.calendarTask)}if(e.target.closest('[data-add-event]'))return eventModal();if(e.target.closest('[data-export-cal]'))return exportCalendarModal();const day=e.target.closest('[data-day]');if(day&&!e.target.closest('[data-event]'))return eventModal(null,day.dataset.day);const ev=e.target.closest('[data-event]');if(ev){const x=state.calendar.events.find(a=>a.id===ev.dataset.event);if(x)eventModal(x);return}const cs=e.target.closest('[data-cal]');if(cs){state.calMode=cs.dataset.cal;renderCalendar();return}if(e.target.closest('[data-calstep]')){const n=+e.target.closest('[data-calstep]').dataset.calstep;if(state.calMode==='week')state.calCursor.setDate(state.calCursor.getDate()+n*7);else if(state.calMode==='agenda')state.calCursor.setDate(state.calCursor.getDate()+n*30);else state.calCursor=new Date(state.calCursor.getFullYear(),state.calCursor.getMonth()+n,1);renderCalendar();return}if(e.target.closest('[data-caltoday]')){state.calCursor=new Date();renderCalendar();return}if(e.target.closest('[data-add-task]'))return addTaskRow();const delTask=e.target.closest('[data-del-task]');if(delTask){const id=delTask.dataset.delTask,t=state.tasks.tasks.find(x=>x.id===id);if(!t)return;confirmDelete({title:'Delete this task?',detail:`“${esc(t.task||'Untitled task')}” will be permanently removed.`,confirmLabel:'Delete task',onCancel:()=>$(`[data-del-task="${id}"]`)?.focus(),onConfirm:()=>{state.tasks.tasks=state.tasks.tasks.filter(x=>x.id!==id);save();renderTasks();toast((t.task?`"${t.task}"`:'Task')+' deleted')}});return}const done=e.target.closest('[data-taskdone]');if(done){const t=state.tasks.tasks.find(x=>x.id===done.dataset.taskdone);if(t){t.status=done.checked?'Done':'Not Started';save();render()};return}if(e.target.closest('[data-clear-done]')){state.tasks.tasks=state.tasks.tasks.filter(t=>t.status!=='Done');save();render();toast('Completed tasks cleared');return}if(e.target.closest('[data-manage-subjects]'))return setView('settings');if(e.target.closest('[data-back-subjects]')){state.selectedSubject=null;setView('subjects');return}if(e.target.closest('[data-new-lesson]'))return newLesson();const lesson=e.target.closest('[data-lesson]');if(lesson){state.selectedNote=lesson.dataset.lesson;renderNotebook();return}if(e.target.closest('[data-save-lesson]'))return saveLesson();if(e.target.closest('[data-close-lesson]')){state.selectedNote='';renderNotebook();return}if(e.target.closest('[data-delete-lesson]'))return confirmDeleteLesson();const subjectsViewBtn=e.target.closest('[data-subjects-view]');if(subjectsViewBtn){try{sessionStorage.setItem(SUBJECTS_VIEW_KEY,subjectsViewBtn.dataset.subjectsView)}catch{}renderSubjects();$(`[data-subjects-view="${subjectsViewBtn.dataset.subjectsView}"]`)?.focus();return}const notesViewBtn=e.target.closest('[data-notes-view]');if(notesViewBtn){try{sessionStorage.setItem(NOTES_VIEW_KEY,notesViewBtn.dataset.notesView)}catch{}renderNotes();$(`[data-notes-view="${notesViewBtn.dataset.notesView}"]`)?.focus();return}if(e.target.closest('[data-new-general]'))return generalModal();const gen=e.target.closest('[data-general]');if(gen){const n=(state.notes.general||[]).find(x=>x.id===gen.dataset.general);if(n)generalModal(n);return}if(e.target.closest('[data-save-subjects]')){ $$('[data-subedit]').forEach(i=>{const s=state.settings.subjects.find(x=>x.id===i.dataset.subedit);if(s)s.name=i.value.trim()||s.name});$$('[data-profedit]').forEach(i=>{const s=state.settings.subjects.find(x=>x.id===i.dataset.profedit);if(s)s.prof=i.value.trim()});$$('[data-iconedit]').forEach(b=>{const s=state.settings.subjects.find(x=>x.id===b.dataset.iconedit);if(s){if(b.dataset.icon)s.icon=b.dataset.icon;else delete s.icon}});syncSubjects();save();render();toast('Subjects updated');return}const th=e.target.closest('[data-theme]');if(th){state.settings.theme=th.dataset.theme;document.body.classList.toggle('dark',th.dataset.theme==='dark'||(th.dataset.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches));save();return}if(e.target.closest('[data-backup]'))return downloadBackup()});
-document.addEventListener('input',e=>{if((e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')&&e.target.dataset.field){const tr=e.target.closest('tr[data-task-id]');if(tr){const t=state.tasks.tasks.find(x=>x.id===tr.dataset.taskId);if(t){const f=e.target.dataset.field;if(f==='submissionOther')t.submission=e.target.value;else t[f]=e.target.value;save()}if(e.target.classList.contains('task-name'))autoGrow(e.target)}return}if(e.target.id==='calendarSearch'){const r=$('#view-calendar');r.dataset.q=e.target.value;renderCalendar();return}if(e.target.id==='taskSearch'){const r=$('#view-tasks');r.dataset.q=e.target.value;renderTasks()}if(e.target.id==='lessonSearch'){$('#view-subjects').dataset.lquery=e.target.value;renderNotebook();const si=$('#lessonSearch');if(si){si.focus();si.setSelectionRange(si.value.length,si.value.length)}return}if(e.target.id==='subjectsSearch'){$('#view-subjects').dataset.sq=e.target.value;renderSubjects();const si=$('#subjectsSearch');if(si){si.focus();si.setSelectionRange(si.value.length,si.value.length)}return}if(e.target.id==='notesSearch'){$('#view-notes').dataset.q=e.target.value;renderNotes();const ni=$('#notesSearch');if(ni){ni.focus();ni.setSelectionRange(ni.value.length,ni.value.length)}return}if(e.target.id==='lessonTitle'||e.target.id==='lessonBody'){const s=state.notes.subjects[state.selectedSubject],n=s?.notes?.find(x=>x.id===state.selectedNote);if(n){if(e.target.id==='lessonTitle')n.title=e.target.value;else n.body=editorBodyHtml(e.target);n.updated=Date.now();markEditedNow();save();}return}if(e.target.id==='gnTitle'||e.target.id==='gnBody'){const n=currentGeneralNote;if(n){if(e.target.id==='gnTitle')n.title=e.target.value;else n.body=editorBodyHtml(e.target);n.updated=Date.now();markEditedNow();save();}return}});
+const sheet=e.target.closest('[data-task-sheet]');if(sheet){$('#view-tasks').dataset.sheet=sheet.dataset.taskSheet;renderTasks();return}const detail=e.target.closest('[data-row-details]');if(detail){const d=$('#details-'+detail.dataset.rowDetails);if(d)d.classList.toggle('show');return}const go=e.target.closest('[data-go]');if(go)return setView(go.dataset.go);const sub=e.target.closest('[data-subject]');if(sub){state.selectedSubject=sub.dataset.subject;state.selectedNote=null;setView('subjects');renderNotebook();return}const calDay=e.target.closest('.calendar-grid [data-day]');if(calDay&&(CAL_PHONE.matches||!e.target.closest('[data-event],[data-calendar-task]')))return dayModal(calDay.dataset.day);const addDay=e.target.closest('[data-add-event-day]');if(addDay)return eventModal(null,addDay.dataset.addEventDay);{const calTask=e.target.closest('[data-calendar-task]');if(calTask)return goToTask(calTask.dataset.calendarTask)}if(e.target.closest('[data-add-event]'))return eventModal();if(e.target.closest('[data-export-cal]'))return exportCalendarModal();const day=e.target.closest('[data-day]');if(day&&!e.target.closest('[data-event]'))return eventModal(null,day.dataset.day);const ev=e.target.closest('[data-event]');if(ev){const x=state.calendar.events.find(a=>a.id===ev.dataset.event);if(x)eventModal(x);return}const cs=e.target.closest('[data-cal]');if(cs){state.calMode=cs.dataset.cal;renderCalendar();return}if(e.target.closest('[data-calstep]')){const n=+e.target.closest('[data-calstep]').dataset.calstep;if(state.calMode==='week')state.calCursor.setDate(state.calCursor.getDate()+n*7);else if(state.calMode==='agenda')state.calCursor.setDate(state.calCursor.getDate()+n*30);else state.calCursor=new Date(state.calCursor.getFullYear(),state.calCursor.getMonth()+n,1);renderCalendar();return}if(e.target.closest('[data-caltoday]')){state.calCursor=new Date();renderCalendar();return}if(e.target.closest('[data-add-task]'))return addTaskRow();const delTask=e.target.closest('[data-del-task]');if(delTask){const id=delTask.dataset.delTask,t=state.tasks.tasks.find(x=>x.id===id);if(!t)return;confirmDelete({title:'Delete this task?',detail:`“${esc(t.task||'Untitled task')}” will be permanently removed.`,confirmLabel:'Delete task',onCancel:()=>$(`[data-del-task="${id}"]`)?.focus(),onConfirm:()=>{state.tasks.tasks=state.tasks.tasks.filter(x=>x.id!==id);save();renderTasks();toast((t.task?`"${t.task}"`:'Task')+' deleted')}});return}const done=e.target.closest('[data-taskdone]');if(done){const t=state.tasks.tasks.find(x=>x.id===done.dataset.taskdone);if(t){t.status=done.checked?'Done':'Not Started';save();render()};return}if(e.target.closest('[data-clear-done]')){const tid=tasksTermId();state.tasks.tasks=state.tasks.tasks.filter(t=>t.status!=='Done'||taskTerm(t)!==tid);save();render();toast('Completed tasks cleared');return}if(e.target.closest('[data-manage-subjects]'))return setView('settings');if(e.target.closest('[data-back-subjects]')){state.selectedSubject=null;setView('subjects');return}if(e.target.closest('[data-new-lesson]'))return newLesson();const lesson=e.target.closest('[data-lesson]');if(lesson){state.selectedNote=lesson.dataset.lesson;renderNotebook();return}if(e.target.closest('[data-save-lesson]'))return saveLesson();if(e.target.closest('[data-close-lesson]')){state.selectedNote='';renderNotebook();return}if(e.target.closest('[data-delete-lesson]'))return confirmDeleteLesson();const subjectsViewBtn=e.target.closest('[data-subjects-view]');if(subjectsViewBtn){try{sessionStorage.setItem(SUBJECTS_VIEW_KEY,subjectsViewBtn.dataset.subjectsView)}catch{}renderSubjects();$(`[data-subjects-view="${subjectsViewBtn.dataset.subjectsView}"]`)?.focus();return}const notesViewBtn=e.target.closest('[data-notes-view]');if(notesViewBtn){try{sessionStorage.setItem(NOTES_VIEW_KEY,notesViewBtn.dataset.notesView)}catch{}renderNotes();$(`[data-notes-view="${notesViewBtn.dataset.notesView}"]`)?.focus();return}if(e.target.closest('[data-new-general]'))return generalModal();const gen=e.target.closest('[data-general]');if(gen){const n=(state.notes.general||[]).find(x=>x.id===gen.dataset.general);if(n)generalModal(n);return}if(e.target.closest('[data-save-subjects]')){ $$('[data-subedit]').forEach(i=>{const s=state.settings.subjects.find(x=>x.id===i.dataset.subedit);if(s)s.name=i.value.trim()||s.name});$$('[data-profedit]').forEach(i=>{const s=state.settings.subjects.find(x=>x.id===i.dataset.profedit);if(s)s.prof=i.value.trim()});$$('[data-iconedit]').forEach(b=>{const s=state.settings.subjects.find(x=>x.id===b.dataset.iconedit);if(s){if(b.dataset.icon)s.icon=b.dataset.icon;else delete s.icon}});syncSubjects();save();render();toast('Subjects updated');return}const th=e.target.closest('[data-theme]');if(th){state.settings.theme=th.dataset.theme;document.body.classList.toggle('dark',th.dataset.theme==='dark'||(th.dataset.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches));save();return}if(e.target.closest('[data-backup]'))return downloadBackup()});
+document.addEventListener('input',e=>{if((e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')&&e.target.dataset.field){const tr=e.target.closest('[data-task-id]');if(tr){const t=state.tasks.tasks.find(x=>x.id===tr.dataset.taskId);if(t){const f=e.target.dataset.field;if(f==='submissionOther')t.submission=e.target.value;else t[f]=e.target.value;save()}if(e.target.classList.contains('task-name'))autoGrow(e.target)}return}if(e.target.id==='calendarSearch'){const r=$('#view-calendar');r.dataset.q=e.target.value;renderCalendar();return}if(e.target.id==='taskSearch'){const r=$('#view-tasks');r.dataset.q=e.target.value;r.dataset.page=1;renderTasks();const si=$('#taskSearch');if(si){si.focus();si.setSelectionRange(si.value.length,si.value.length)}return}if(e.target.id==='lessonSearch'){$('#view-subjects').dataset.lquery=e.target.value;renderNotebook();const si=$('#lessonSearch');if(si){si.focus();si.setSelectionRange(si.value.length,si.value.length)}return}if(e.target.id==='subjectsSearch'){$('#view-subjects').dataset.sq=e.target.value;renderSubjects();const si=$('#subjectsSearch');if(si){si.focus();si.setSelectionRange(si.value.length,si.value.length)}return}if(e.target.id==='notesSearch'){$('#view-notes').dataset.q=e.target.value;renderNotes();const ni=$('#notesSearch');if(ni){ni.focus();ni.setSelectionRange(ni.value.length,ni.value.length)}return}if(e.target.id==='lessonTitle'||e.target.id==='lessonBody'){const s=state.notes.subjects[state.selectedSubject],n=s?.notes?.find(x=>x.id===state.selectedNote);if(n){if(e.target.id==='lessonTitle')n.title=e.target.value;else n.body=editorBodyHtml(e.target);n.updated=Date.now();markEditedNow();save();}return}if(e.target.id==='gnTitle'||e.target.id==='gnBody'){const n=currentGeneralNote;if(n){if(e.target.id==='gnTitle')n.title=e.target.value;else n.body=editorBodyHtml(e.target);n.updated=Date.now();markEditedNow();save();}return}});
 document.addEventListener('change',e=>{
 // Deadline time chosen in the clock picker: store it ("HH:MM") and refresh the row's deadline status.
-const taskTimeField=e.target.closest?.('tr[data-task-id] .clock-field');
-if(taskTimeField){const id=taskTimeField.closest('tr[data-task-id]').dataset.taskId,t=state.tasks.tasks.find(x=>x.id===id);if(t){t.time=taskTimeField.dataset.value;save();setTimeout(()=>{renderTasks();$('#tf-'+id)?.focus()},0)}return}
+const taskTimeField=e.target.closest?.('[data-task-id] .clock-field');
+if(taskTimeField){const id=taskTimeField.closest('[data-task-id]').dataset.taskId,t=state.tasks.tasks.find(x=>x.id===id);if(t){t.time=taskTimeField.dataset.value;save();setTimeout(()=>{renderTasks();$('#tf-'+id)?.focus()},0)}return}
 const attachInput=e.target.closest('.attach-input');
 if(attachInput){
  const prefix=attachInput.dataset.attachTarget;
@@ -1864,6 +1954,6 @@ if(attachInput){
  }
  return;
 }
-if(e.target.id==='accentColor'){state.settings.accent=e.target.value;applyAccentColor(state.settings.accent);save();return}if(e.target.id==='subjectsSort'){$('#view-subjects').dataset.ssort=e.target.value;renderSubjects();return}if(e.target.id==='notesSort'){$('#view-notes').dataset.sort=e.target.value;renderNotes();return}if(e.target.id==='lessonSort'){$('#view-subjects').dataset.lsort=e.target.value;renderNotebook();return}if(e.target.id==='calendarShowTasks'){state.calendar.showTasks=e.target.checked;save();renderCalendar();return}const fieldCell=e.target.closest('[data-field]');if(fieldCell&&(fieldCell.tagName==='SELECT'||fieldCell.type==='date')){const tr=fieldCell.closest('tr[data-task-id]');if(tr){const t=state.tasks.tasks.find(x=>x.id===tr.dataset.taskId);if(t){const f=fieldCell.dataset.field;if(f==='submission'){const val=fieldCell.value;if(val==='Other')t.submission=t.submission&&!SUBMISSION_TYPES.includes(t.submission)?t.submission:'';else t.submission=val;save();const cell=tr.querySelector('.submission-cell');if(cell){cell.outerHTML=submissionCellHtml(t,val==='Other');if(val==='Other'){const oi=tr.querySelector('[data-field="submissionOther"]');if(oi)oi.focus()}}return}t[f]=fieldCell.value;save();renderTasks()}}return}if(e.target.id==='taskStatus'){const r=$('#view-tasks');r.dataset.status=e.target.value;renderTasks()}if(e.target.id==='taskPriority'){const r=$('#view-tasks');r.dataset.pri=e.target.value;renderTasks()}if(e.target.id==='restoreFile'&&e.target.files[0]){const fr=new FileReader();fr.onload=()=>{try{const x=JSON.parse(fr.result);Object.assign(state,x);if(!state.settings.accent)state.settings.accent='#367e83';syncSubjects();applyAccentColor(state.settings.accent);save();render();toast('Backup restored')}catch{toast('That backup file is not valid.')}};fr.readAsText(e.target.files[0])}});
+if(e.target.id==='accentColor'){state.settings.accent=e.target.value;applyAccentColor(state.settings.accent);save();return}if(e.target.id==='subjectsSort'){$('#view-subjects').dataset.ssort=e.target.value;renderSubjects();return}if(e.target.id==='notesSort'){$('#view-notes').dataset.sort=e.target.value;renderNotes();return}if(e.target.id==='lessonSort'){$('#view-subjects').dataset.lsort=e.target.value;renderNotebook();return}if(e.target.id==='calendarShowTasks'){state.calendar.showTasks=e.target.checked;save();renderCalendar();return}const fieldCell=e.target.closest('[data-field]');if(fieldCell&&(fieldCell.tagName==='SELECT'||fieldCell.type==='date')){const tr=fieldCell.closest('[data-task-id]');if(tr){const t=state.tasks.tasks.find(x=>x.id===tr.dataset.taskId);if(t){const f=fieldCell.dataset.field;if(f==='submission'){const val=fieldCell.value;if(val==='Other')t.submission=t.submission&&!SUBMISSION_TYPES.includes(t.submission)?t.submission:'';else t.submission=val;save();const cell=tr.querySelector('.submission-cell');if(cell){cell.outerHTML=submissionCellHtml(t,val==='Other');if(val==='Other'){const oi=tr.querySelector('[data-field="submissionOther"]');if(oi)oi.focus()}}return}t[f]=fieldCell.value;save();renderTasks()}}return}if(e.target.id==='taskStatus'){const r=$('#view-tasks');r.dataset.status=e.target.value;renderTasks()}if(e.target.id==='taskPriority'){const r=$('#view-tasks');r.dataset.pri=e.target.value;renderTasks()}if(e.target.id==='restoreFile'&&e.target.files[0]){const fr=new FileReader();fr.onload=()=>{try{const x=JSON.parse(fr.result);Object.assign(state,x);if(!state.settings.accent)state.settings.accent='#367e83';syncSubjects();applyAccentColor(state.settings.accent);save();render();toast('Backup restored')}catch{toast('That backup file is not valid.')}};fr.readAsText(e.target.files[0])}});
 applyData(null);wire();const theme=state.settings.theme==='dark'||(state.settings.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('dark',theme);applyAccentColor(state.settings.accent);setupFirebaseAuth();
 })();
