@@ -482,3 +482,7 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .cal-custom-color input{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:0;cursor:pointer;border:0;padding:0}
 .cal-colors .cal-custom-color.active{outline:2px solid var(--ink);outline-offset:2px}
 .cal-custom-color:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Dashboard › Your subjects: the same book covers as My Subjects, without the edit buttons */
+.dash-shelf .nb-cover-change,.dash-shelf .nb-cover-delete{display:none}
+.dash-shelf .empty{grid-column:1/-1}
