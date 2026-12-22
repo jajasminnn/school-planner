@@ -1229,8 +1229,17 @@ function placeTaskMenu(btn,m){
  m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';
  m.style.top=(r.bottom+6+h>innerHeight-8?Math.max(8,r.top-6-h):r.bottom+6)+'px';
 }
-addEventListener('scroll',()=>{if($('#view-tasks .tk-more .tk-menu:not([hidden])'))closeTaskMenus()},true);
-addEventListener('resize',()=>closeTaskMenus());
+// An open menu follows its ⋮ button while the page scrolls (a small nudge of the wheel or a finger used to
+// close it before an item could be clicked); it closes only once the button has scrolled out of sight.
+function followTaskMenu(){
+ const m=$('#view-tasks .tk-more .tk-menu:not([hidden])');if(!m)return;
+ const btn=m.parentElement.querySelector('[data-tk-more]'),r=btn.getBoundingClientRect();
+ if(!r.width||r.bottom<0||r.top>innerHeight)closeTaskMenus();else placeTaskMenu(btn,m);
+}
+addEventListener('scroll',followTaskMenu,true);
+// Phones resize the window when their address bar slides in or out: only a change of width closes the menu.
+let taskMenuW=innerWidth;
+addEventListener('resize',()=>{if(innerWidth!==taskMenuW){taskMenuW=innerWidth;closeTaskMenus()}else followTaskMenu()});
 function closeTaskMenus(except){$$('#view-tasks .tk-menu:not([hidden])').forEach(m=>{if(m===except)return;m.hidden=true;m.parentElement.querySelector('[aria-expanded]')?.setAttribute('aria-expanded','false')})}
 document.addEventListener('click',e=>{
  const root=$('#view-tasks');

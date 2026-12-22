@@ -443,3 +443,6 @@ body.dark .row-main .dl-subject{background:color-mix(in srgb,var(--sc,var(--acce
 .tk-subject .tk-subject-select:focus{background:color-mix(in srgb,var(--subject-color,var(--accent)) 16%,#fff)}
 .tk-subject .tk-subject-select option{background:var(--panel);color:var(--ink);font-weight:500}
 body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-select:focus{background:color-mix(in srgb,var(--subject-color,var(--accent)) 24%,var(--panel));color:color-mix(in srgb,var(--subject-color,var(--accent)) 45%,#fff)}
+
+/* Tasks ⋮ menu: taller items so Details & notes and Delete are easy to hit, also by touch */
+.tk-menu button,.tk-menu a{min-height:40px;padding:10px 12px}
