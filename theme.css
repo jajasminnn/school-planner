@@ -436,3 +436,10 @@ input[type="color"]::-moz-color-swatch{border:0;border-radius:7px}
 /* Dashboard › Upcoming deadlines: subject shown as a pastel tag in the subject's own color */
 .row-main .dl-subject{display:inline-block;font-style:normal;font-weight:650;font-size:11px;line-height:1.5;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--sc,var(--accent)) 16%,#fff);color:color-mix(in srgb,var(--sc,var(--accent)) 80%,#000)}
 body.dark .row-main .dl-subject{background:color-mix(in srgb,var(--sc,var(--accent)) 24%,var(--panel));color:color-mix(in srgb,var(--sc,var(--accent)) 45%,#fff)}
+
+/* Tasks view: the subject picker reads as a pastel tag in the subject's own color (still a dropdown) */
+.tk-subject .tk-subject-select{width:auto;max-width:100%;min-width:0;border-radius:999px;padding:5px 12px;font-weight:650;background:color-mix(in srgb,var(--subject-color,var(--accent)) 16%,#fff);color:color-mix(in srgb,var(--subject-color,var(--accent)) 80%,#000);border-color:transparent;text-overflow:ellipsis}
+.tk-subject .tk-subject-select:hover{border-color:color-mix(in srgb,var(--subject-color,var(--accent)) 35%,transparent)}
+.tk-subject .tk-subject-select:focus{background:color-mix(in srgb,var(--subject-color,var(--accent)) 16%,#fff)}
+.tk-subject .tk-subject-select option{background:var(--panel);color:var(--ink);font-weight:500}
+body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-select:focus{background:color-mix(in srgb,var(--subject-color,var(--accent)) 24%,var(--panel));color:color-mix(in srgb,var(--subject-color,var(--accent)) 45%,#fff)}
