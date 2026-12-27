@@ -18,9 +18,10 @@ JASync is a personal school planner: schedules, deadlines, subjects, notes, and 
 - **More editing tools:** A **T** (Normal text) button next to H2 and H3 turns a heading or quote back into normal text (the style the cursor is in is highlighted), Undo and Redo buttons (also Ctrl+Z / Ctrl+Y), a text alignment menu (left, center, right, justify), and tables: pick a size on the grid to insert one, then use the same menu to add or delete rows and columns or delete the table. Tab and Shift+Tab move between cells, and Tab in the last cell adds a row. Row and column changes are not stepped back by Undo.
 - **Pin and Delete:** small Pin (☆/★) and trash buttons sit beside the lesson or note title. Deleting always asks "Delete this lesson?" / "Delete this note?" / "Delete this task?" first, and only deletes after you confirm.
 - **Collapsible sidebar:** the sidebar folds into an icon-only rail with a toggle that stays visible in both states. Icons show their names on hover or keyboard focus, overdue tasks show as a dot on the Tasks icon, and the collapsed/expanded choice is remembered on each device.
+- **Phone navigation:** on phones, Home, Calendar, Tasks, Subjects and Notes sit in a bar at the bottom (hidden while typing). Study and Settings are in the ☰ menu.
 - **Clock time picker:** event Start/End times and task deadline times are picked on a round clock. Tap the hour, then the minutes (numbers are 5-minute steps; tap between them for an exact minute), switch AM/PM, and press **Done**. You can also use the − / + buttons, type the digits (e.g. `6` `2` `3` for 6:23), or use the arrow keys. **Cancel** leaves the time unchanged and **Clear time** removes it. Times are still stored as `"HH:MM"` (24-hour).
 - **Stay signed in:** you stay signed in on your browser for 30 days, so you don't have to sign in every time you open JASync (see [Sign-in flow](#sign-in-flow)).
-- **Search** across the planner (Ctrl K), light/dark/system theme, accent colour, backup and restore to a JSON file
+- **Search** across the planner (Ctrl K), light/dark/system theme, accent colour, pastel themes, backup and restore to a JSON file
 - Installable as an app (PWA) with offline caching
 
 ## Pages and files
