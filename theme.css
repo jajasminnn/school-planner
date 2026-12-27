@@ -580,3 +580,5 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .tk-link:hover{background:var(--accent-soft)}
 .tk-link:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
 @media(max-width:760px){.tk-link{width:36px;height:34px}}
+/* Finished tasks are faded, but not their ⋮ cell: the fade made its menu see-through and let the next finished row cover it */
+.tk-table .row-done td.tk-act-col{opacity:1}
