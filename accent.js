@@ -1,5 +1,5 @@
-/* Landing and login pages: use this device's last chosen accent color (saved by the planner in Settings),
-   before the page paints. Falls back to the default teal for first-time visitors. */
+/* Planner (app.html) only: use this device's last chosen accent color (saved by the planner in Settings) before the
+   page paints, so the loading screen matches. The landing and login pages don't load this: they are always JASync teal. */
 (function(){
   try{
     var hex=localStorage.getItem('school-planner-accent');

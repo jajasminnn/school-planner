@@ -31,7 +31,7 @@ const CLASSIC_THEMES=[['JASync teal',FALLBACK_ACCENT],['Lagoon','#367e83'],['Blu
 // Light accents need dark text on them (WCAG relative luminance; white text would fall under about 2.3:1).
 function isLightColor(hex){const n=parseInt(hex.slice(1),16),l=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*l(n>>16&255)+.7152*l(n>>8&255)+.0722*l(n&255)>.4}
 function tintColor(hex,a){const h=(isHex(hex)?hex:FALLBACK_ACCENT).replace('#','');const n=parseInt(h,16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;return `rgba(${r},${g},${b},${a})`}
-// The landing and login pages show this device's last chosen accent (accent.js), so remember it once the planner
+// The planner's loading screen shows this device's last chosen accent (accent.js), so remember it once the planner
 // is open with the user's own settings (not the default applied while the page is still loading).
 const ACCENT_KEY='school-planner-accent';
 function applyAccentColor(hex){hex=isHex(hex)?hex:FALLBACK_ACCENT;document.body.style.setProperty('--accent',hex);const light=isLightColor(hex);document.documentElement.classList.toggle('accent-pastel',light);document.body.style.setProperty('--accent-soft',tintColor(hex,light?.36:.14));document.querySelector('meta[name="theme-color"]')?.setAttribute('content',hex);if(appOpen)try{isHex(state.settings.accent)?localStorage.setItem(ACCENT_KEY,state.settings.accent):localStorage.removeItem(ACCENT_KEY)}catch{}}
