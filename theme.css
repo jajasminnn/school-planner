@@ -604,7 +604,7 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .editor-toolbar button.tb-draw{width:auto;padding:0 9px;display:inline-flex;align-items:center;gap:5px}
 .editor-toolbar.is-writing>:not(.ink-bar){display:none}
 .note-editor img[data-drawing]{display:block;width:100%!important;max-width:100%;max-height:none;margin:8px 0;background:#fff;cursor:pointer;touch-action:pan-y}
-.has-pen .note-sheet>.note-editor{padding-bottom:35vh}
+
 .ink-page{position:absolute;z-index:5;background:#fff;border-radius:10px;box-shadow:0 0 0 2px var(--accent-soft),0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
 .ink-page canvas{position:absolute;inset:0;width:100%;height:100%}
 .ink-live.is-hl{mix-blend-mode:multiply}
@@ -733,3 +733,11 @@ body:has(.ink-panel:not([hidden])) .note-jump{display:none}
 @media(max-width:1100px){.notebook-main:has(.page-box){padding:10px}.note-sheet:has(.page-box){padding-left:14px;padding-right:14px}.note-sheet .page-box{margin:0 -10px}.note-sheet:has(.page-box) .editor-toolbar{margin-left:-6px;margin-right:-6px}}
 @media(max-width:480px){.note-kinds{grid-template-columns:1fr}}
 @media(max-width:620px){.ink-bar{flex-wrap:wrap;gap:4px 2px;min-height:68px;align-content:flex-start}.ink-bar .ink-group+.ink-group:not([hidden]){padding-left:0;border:0}.ink-bar .ink-type{padding:0;width:29px;height:31px}.ink-type span{display:none}.ink-bar .ink-btn{width:28px;height:32px}.ink-tools{margin-left:auto}.ink-colors{order:1}.ink-sizes{order:2;margin-left:auto}.ink-picked{order:2;min-height:32px;flex:1;justify-content:flex-end}.ink-picked>span{flex:1}.ink-end{order:3;margin-left:4px}.ink-bar .ink-colors .ink-color{width:23px;height:30px;padding:5px 2px;border-radius:8px}.ink-bar .ink-sizes .ink-btn{width:21px}.ink-bar .ink-end .ink-btn{width:25px}.ink-end{margin-left:2px}.ink-bar .ink-tools .ink-btn{width:27px}.ink-bar .ink-colors:has(.ink-mix) .ink-color{width:23px;padding:5px 2px}.ink-bar .ink-swatches .ink-color{width:28px;height:28px}.ink-bar .ink-colors .ink-mix{display:none}}
+.draw-frame{position:absolute;z-index:5;box-sizing:border-box;min-height:52px;border:2px solid var(--accent);border-radius:10px}
+.draw-frame>div{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+.draw-frame button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:13px;font-weight:650;box-shadow:0 3px 12px rgba(15,30,40,.2)}
+.draw-frame button:hover{border-color:var(--accent)}.draw-frame .is-danger{color:var(--danger,#c0392b)}.draw-frame .tb-ico{width:16px;height:16px}
+.to-page .tb-ico{width:16px;height:16px}
+.to-page-ask{flex:1 1 100%;box-sizing:border-box;width:100%;margin:10px 0 2px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:13px;color:var(--ink)}
+.to-page-ask p{margin:5px 0 12px;line-height:1.5;color:var(--muted)}.to-page-ask div{display:flex;justify-content:flex-end;gap:8px}
+@media(max-width:620px){.to-page span{display:none}.note-sheet .lesson-actions:has(.to-page){gap:2px;justify-content:space-between}.note-sheet .lesson-actions:has(.to-page) .lesson-action{padding-left:6px;padding-right:6px;margin-left:0;margin-right:0}}

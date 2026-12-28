@@ -196,7 +196,7 @@ function tableMenuHtml(){
  const act=(v,label,cls='')=>`<button type="button" class="${cls}" data-cmd="tableAction" data-val="${v}">${label}</button>`;
  return `<span class="tb-pop"><button type="button" data-menu-toggle title="Table" aria-label="Table" aria-haspopup="true" aria-expanded="false">${tbIco('M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M3 15h18M9 4v16M15 4v16')}</button><div class="tb-menu table-menu" role="group" aria-label="Table" hidden><div class="tbl-grid">${cells}</div><div class="tbl-size">Insert table</div><div class="tbl-custom"><label>Rows<input type="number" class="tbl-rows" min="1" max="${TABLE_MAX_ROWS}" value="3" inputmode="numeric"></label><span aria-hidden="true">×</span><label>Columns<input type="number" class="tbl-cols" min="1" max="${TABLE_MAX_COLS}" value="3" inputmode="numeric"></label><button type="button" data-cmd="insertTable" data-val="custom">Insert</button></div><div class="tbl-actions">${act('rowAbove','+ Row above')}${act('rowBelow','+ Row below')}${act('colLeft','+ Column left')}${act('colRight','+ Column right')}${act('delRow','− Delete row')}${act('delCol','− Delete column')}${act('delTable','Delete table','tbl-del')}</div></div></span>`;
 }
-function editorToolbarHtml(idp){return `<div class="editor-toolbar" data-target="${idp}Body"><button type="button" class="tb-draw" data-draw title="Draw or write by hand, with a finger, pen or mouse">${tbIco('M4 20l1-4L16 5l3 3L8 19zM14 7l3 3')}Draw</button><span class="tb-sep"></span><button type="button" data-cmd="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${tbIco('M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11')}</button><button type="button" data-cmd="redo" title="Redo (Ctrl+Y)" aria-label="Redo">${tbIco('m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13')}</button><span class="tb-sep"></span><button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>${highlightMenuHtml()}<span class="tb-sep"></span><button type="button" data-cmd="formatBlock" data-val="H2" data-block="h2" title="Heading" aria-pressed="false">H2</button><button type="button" data-cmd="formatBlock" data-val="H3" data-block="h3" title="Subheading" aria-pressed="false">H3</button><button type="button" data-cmd="formatBlock" data-val="DIV" data-block="normal" title="Normal text — back from a heading or quote" aria-label="Normal text" aria-pressed="false">T</button>${alignMenuHtml()}<span class="tb-sep"></span><button type="button" data-cmd="insertUnorderedList" title="Bullet list">☰</button><button type="button" data-cmd="insertOrderedList" title="Numbered list">1.</button><button type="button" data-cmd="formatBlock" data-val="BLOCKQUOTE" title="Quote">❝</button>${tableMenuHtml()}<span class="tb-sep"></span><button type="button" data-cmd="createLink" title="Add link">🔗</button><button type="button" data-cmd="removeFormat" title="Clear formatting">Tx</button></div>`}
+function editorToolbarHtml(idp){return `<div class="editor-toolbar" data-target="${idp}Body">${resolveNote(idp)?.page?`<button type="button" class="tb-draw" data-draw title="Draw or write by hand, with a finger, pen or mouse">${tbIco('M4 20l1-4L16 5l3 3L8 19zM14 7l3 3')}Draw</button><span class="tb-sep"></span>`:''}<button type="button" data-cmd="undo" title="Undo (Ctrl+Z)" aria-label="Undo">${tbIco('M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11')}</button><button type="button" data-cmd="redo" title="Redo (Ctrl+Y)" aria-label="Redo">${tbIco('m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13')}</button><span class="tb-sep"></span><button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>${highlightMenuHtml()}<span class="tb-sep"></span><button type="button" data-cmd="formatBlock" data-val="H2" data-block="h2" title="Heading" aria-pressed="false">H2</button><button type="button" data-cmd="formatBlock" data-val="H3" data-block="h3" title="Subheading" aria-pressed="false">H3</button><button type="button" data-cmd="formatBlock" data-val="DIV" data-block="normal" title="Normal text — back from a heading or quote" aria-label="Normal text" aria-pressed="false">T</button>${alignMenuHtml()}<span class="tb-sep"></span><button type="button" data-cmd="insertUnorderedList" title="Bullet list">☰</button><button type="button" data-cmd="insertOrderedList" title="Numbered list">1.</button><button type="button" data-cmd="formatBlock" data-val="BLOCKQUOTE" title="Quote">❝</button>${tableMenuHtml()}<span class="tb-sep"></span><button type="button" data-cmd="createLink" title="Add link">🔗</button><button type="button" data-cmd="removeFormat" title="Clear formatting">Tx</button></div>`}
 // Highlighter: light colours only, so dark text stays readable on them (in dark mode too, see styles.css).
 const HIGHLIGHTS=[['Yellow','#fff3a3'],['Green','#d4f5d0'],['Blue','#d6ebff'],['Pink','#ffd9e8'],['Orange','#ffe2c4'],['Purple','#e9dcff']];
 function highlightMenuHtml(){return `<span class="tb-sep"></span><span class="tb-pop"><button type="button" data-menu-toggle title="Highlight" aria-label="Highlight" aria-haspopup="true" aria-expanded="false"><span class="hl-icon">ab</span></button><div class="tb-menu hl-menu" role="group" aria-label="Highlight colours" hidden>${HIGHLIGHTS.map(([name,c])=>`<button type="button" class="hl-swatch" data-cmd="hiliteColor" data-val="${c}" style="background:${c}" title="${name}" aria-label="${name} highlight"></button>`).join('')}<button type="button" class="hl-swatch hl-none" data-cmd="hiliteColor" data-val="transparent" title="No highlight" aria-label="Remove highlight"></button></div></span>`}
@@ -341,7 +341,7 @@ function closeToolbarMenus(){document.querySelectorAll('.tb-menu:not([hidden])')
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.tb-menu:not([hidden])')){e.stopPropagation();closeToolbarMenus()}},true);
 // Enter in the table's Rows/Columns boxes inserts the table.
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest?.('.tbl-custom input')){e.preventDefault();e.target.closest('.tbl-custom').querySelector('button').click()}});
-const pdfButtonHtml=prefix=>`<button type="button" class="lesson-action lesson-pdf lesson-preview" data-note-preview title="See the note without tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg><span>Preview</span></button><button type="button" class="lesson-action lesson-pdf" data-note-pdf="${prefix}" title="Save as PDF" aria-label="Save as PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>PDF</button>`;
+const pdfButtonHtml=prefix=>`${resolveNote(prefix)?.page?'':`<button type="button" class="lesson-action lesson-pdf to-page" data-to-page="${prefix}" title="Change to a handwriting note" aria-label="Change to a handwriting note">${tbIco('M6 3h12v18H6zM9 16l1-3 5-5 2 2-5 5z')}<span>To handwriting</span></button>`}<button type="button" class="lesson-action lesson-pdf lesson-preview" data-note-preview title="See the note without tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg><span>Preview</span></button><button type="button" class="lesson-action lesson-pdf" data-note-pdf="${prefix}" title="Save as PDF" aria-label="Save as PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>PDF</button>`;
 // Save as PDF: print only this note (title, subject, date, text and pictures) from a hidden frame. The print
 // dialog's "Save as PDF" destination makes the file; the frame's title becomes the suggested file name.
 const PRINT_CSS=()=>`@page{margin:18mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:12pt/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#17212b}h1{font-size:22pt;line-height:1.2;margin:0 0 4pt}.meta{color:#6c7785;font-size:10pt;margin:0 0 16pt;padding-bottom:10pt;border-bottom:1px solid #e4e9ed}h2{font-size:15pt;margin:14pt 0 4pt}h3{font-size:13pt;margin:12pt 0 4pt}p{margin:0 0 8pt}ul,ol{margin:0 0 8pt;padding-left:18pt}blockquote{margin:8pt 0;padding:6pt 12pt;border-left:3px solid ${userAccent()};background:${tintColor(userAccent(),.08)};color:#4a5560}a{color:${isLightColor(userAccent())?'#33505c':userAccent()}}img{max-width:100%;max-height:230mm;border-radius:6px;margin:4pt 0;break-inside:avoid}h1,h2,h3{break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6pt 0 10pt;break-inside:auto}tr{break-inside:avoid}td,th{border:1px solid #cfd7dd;padding:5pt 7pt;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f8}`;
@@ -2106,7 +2106,7 @@ function openImageViewer(src,alt,returnFocus){
  v.addEventListener('click',e=>{if(e.target!==img)close()});
  document.body.appendChild(v);v.querySelector('.image-viewer-close').focus();
 }
-document.addEventListener('click',e=>{const img=e.target.closest('.note-editor img');if(!img||!img.src)return;if(img.dataset.drawing&&!pageOf(img)&&!img.closest('.is-preview')&&startWriting(img.closest('.note-editor'),img))return;openImageViewer(img.src,img.alt,img.closest('.note-editor'))});
+document.addEventListener('click',e=>{const img=e.target.closest('.note-editor img');if(!img||!img.src)return;if(img.dataset.drawing&&!img.closest('.is-preview'))return showDrawing(img);openImageViewer(img.src,img.alt,img.closest('.note-editor'))});
 /* ---- Handwriting in notes (✎ Write) ----
  Handwriting is an SVG picture kept like any other picture in a note (adoptImage), marked with data-drawing. The
  SVG is also the editable copy: each pen stroke is one <g>, so touching it reads the strokes back.
@@ -2403,10 +2403,12 @@ function penArt(k){
  return `<svg viewBox="0 0 40 96" aria-hidden="true">${art[k]||art.can}</svg>`;
 }
 const INK_BOX_KEY='jasync-pen-box',INK_BOX_MAX=10,INK_BOX_FIRST=[{tool:'pen',style:'pen',color:'#1f2933',size:42},{tool:'pen',style:'fountain',color:'#2f62d9',size:60},{tool:'hl',style:'hl',color:'#fff3a3',size:280},{tool:'fancy',style:'hearts',color:'#e0559f',size:70}];
+/* Undo steps of handwriting: the strokes before each change, and in marks what the note's text was at that moment. */
+const INK_UNDO_MAX=200,inkHistory=()=>({undo:[],redo:[],marks:[],mark:''});
 /* The writing tools, and what pens, fingers and the mouse do; shared by handwriting inside typed notes and by page
    notes. view does the drawing: live(stroke), wipe(), add(stroke), redraw(),
    shift(stroke) for how far it was moved, pan(dx,dy), and optionally tap(e) and pinch. */
-function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done}){
+function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done,history=inkHistory()}){
  const btn=(attr,label,ico)=>`<button type="button" class="ink-btn" ${attr} title="${label}" aria-label="${label}">${tbIco(ico)}</button>`;
  const tools=document.createElement('div');tools.className='ink-bar';
  tools.innerHTML=`<button type="button" class="ink-type" data-ink-done title="Back to typing" aria-label="Back to typing"><b>T</b> <span>Type</span></button><span class="ink-group ink-steps">${btn('data-ink-undo','Undo','M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11')}${btn('data-ink-redo','Redo','m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13')}</span><span class="ink-group ink-tools" role="group" aria-label="Tool">${btn('data-ink-tool="pen"','Pens','M12 2.500l5.5 9-3 7h-5l-3-7zM12 3v8M9 21.500h6')}<button type="button" class="ink-btn" data-ink-tool="fancy" title="Graffiti pens" aria-label="Graffiti pens"><svg class="tb-ico ink-can" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="inkCan" gradientUnits="userSpaceOnUse" x1="5" y1="9" x2="15" y2="22"><stop offset=".08" stop-color="#e5484d"/><stop offset=".26" stop-color="#f58a2b"/><stop offset=".42" stop-color="#efc02e"/><stop offset=".58" stop-color="#4fb548"/><stop offset=".76" stop-color="#2f8fe5"/><stop offset=".94" stop-color="#8a55dc"/></linearGradient></defs><path d="M5 10.5h10V20a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 5 20z" fill="url(#inkCan)" stroke="url(#inkCan)"/><path d="M7 10V7.5h6V10M8.8 7V4.5h2.4V7"/><g stroke-width="2.6"><path stroke="#e5484d" d="M15.5 5h.01"/><path stroke="#efb02e" d="M19 2.8h.01"/><path stroke="#2f8fe5" d="M19 7.2h.01"/><path stroke="#8a55dc" d="M22 5h.01"/></g></svg></button>${btn('data-ink-tool="hl"','Highlighters','M9 14l-3 3v2h4l2-2M9 14l7-9 4 3-7 9zM3 22h12')}${btn('data-ink-tool="erase"','Eraser','M8 20l-5-5L13 5l6 6-9 9zM8 10l6 6M8 20h12')}${btn('data-ink-tool="lasso"','Select: move, copy, color or delete','M7.5 16.500C4.5 15.5 3 13.3 3 10.8 3 7 7 4 12 4s9 3 9 6.8-4 6.7-9 6.700c-.8 0-1.5 0-2.2-.2M7.5 16.500a2 2 0 1 0 2.3.8M8 19.500c0 1-.5 2-1.5 2.5')}${btn('data-ink-tool="shape"','Lines and shapes','M4 4h9v9H4zM15.5 21a5.5 5.5 0 1 0 0-11')}</span><span class="ink-group ink-colors" role="group" aria-label="Color" data-ink-colors></span><span class="ink-group ink-sizes" role="group" aria-label="Thickness" data-ink-sizes></span><span class="ink-group ink-picked" hidden><span></span>${btn('data-ink-copysel','Copy','M9 9h11v11H9zM5 15H4V4h11v1')}${btn('data-ink-delsel','Delete','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</span><span class="ink-group ink-end">${btn('data-ink-open="box"','My pens','M3 9h18v11H3zM7 9V4l1.5-2L10 4v5M14 9V4l1.5-2L17 4v5M9 14h6')}${btn('data-ink-open="more"','More','M5 12h.01M12 12h.01M19 12h.01')}</span><div class="ink-panel" data-panel="tool" hidden></div><div class="ink-panel ink-palette" data-panel="color" hidden></div><div class="ink-panel" data-panel="box" hidden></div><div class="ink-panel" data-panel="more" hidden><h4>More</h4><label class="ink-row">Paper<select class="select ink-paper" aria-label="Paper">${INK_PAPERS.map(([k,l])=>`<option value="${k}" ${k===paper?'selected':''}>${l}</option>`).join('')}</select></label><button type="button" class="ink-row" data-ink-finger title="When off, only the pen writes and a finger scrolls.">Finger writing<i class="ink-switch"></i></button><button type="button" class="ink-row" data-note-preview>${tbIco('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}<span>Preview the note</span></button></div><span class="ink-status" role="status"></span>`;
@@ -2456,7 +2458,7 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done}){
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><g fill="none" stroke="${s.color}" stroke-linecap="round" stroke-linejoin="round">${inkPartsHtml(s.parts)}</g></svg>`;
  };
  const mm=(n,d=1)=>(n*.021).toFixed(d)+' mm',nameOfStyle=(t,k)=>INK_STYLES[t].find(([x])=>x===k)?.[1]||'';
- let undo=[],redo=[],penOnly=inkPref(INK_PEN_KEY)==='1',penSeen=penOnly,act=null,pan=null,queued=false,told=false,copying=false;const fingers=new Set();
+ const {undo,redo,marks}=history;let penOnly=inkPref(INK_PEN_KEY)==='1',penSeen=penOnly,act=null,pan=null,queued=false,told=false,copying=false;const fingers=new Set();
  const show=k=>{open=k;if(k!=='box')boxEdit=false;paint()},closePanel=()=>{if(open)show('')};
  // "Copy a color from the page": the next touch takes the color of the ink under it.
  const setCopying=on=>{if(on===copying)return;copying=on;el.classList.toggle('is-copying',on);if(on)toast('Tap a line on the page to use its color.',4000)};
@@ -2545,7 +2547,7 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done}){
  // The tools' height can change: keep the note in place and the writing layer right on top of it.
  const repaint=()=>{steady(paint);view.settle?.()};
  const setPenOnly=on=>{penOnly=on;inkPref(INK_PEN_KEY,on?'1':'0');repaint()};
- const change=(next,now=[])=>{undo.push(pad.strokes);redo=[];pad.strokes=next;picked.clear();for(const s of now)picked.add(s);drawLasso();paint();changed()};
+ const change=(next,now=[])=>{undo.push(pad.strokes);redo.length=0;marks.length=undo.length-1;marks.push(history.mark);if(undo.length>INK_UNDO_MAX){undo.shift();marks.shift()}pad.strokes=next;picked.clear();for(const s of now)picked.add(s);drawLasso();paint();changed()};
  const step=(from,to)=>{if(act||!from.length)return;to.push(pad.strokes);pad.strokes=from.pop();picked.clear();drawLasso();view.redraw();paint();changed()};
  const at=e=>{const r=el.getBoundingClientRect();return [Math.min(INK_W,Math.max(0,(e.clientX-r.left)/r.width*INK_W)),Math.min(maxH,Math.max(0,(e.clientY-r.top)/r.width*INK_W))]};
  const drawLive=()=>{queued=false;const s=act?.pts&&drawn();if(s)view.live(s);else if(act?.pts)view.wipe()};
@@ -2749,32 +2751,16 @@ function inkSaver({src,dirty,setId,status}){
 const inkSteady=(editor,scroller)=>fn=>{const y=editor.getBoundingClientRect().top;fn();const d=editor.getBoundingClientRect().top-y;if(d)scroller.scrollTo({top:scroller.scrollTop+d,behavior:'instant'})};
 const inkPaper=()=>INK_PAPERS.some(([k])=>k===inkPref(INK_PAPER_KEY))?inkPref(INK_PAPER_KEY):'blank';
 const isBlankNode=n=>n.nodeType===3?!n.textContent.trim():n.nodeType!==1||(!n.textContent.trim()&&!n.matches('img,table,hr')&&!n.querySelector('img,table,hr,li'));
-/* ---- Handwriting inside a typed note ---- */
+/* ---- Handwriting inside a typed note ----
+ Typed notes are for typing: new drawings are made in page notes. Drawings that are already in a typed note stay,
+ and can be edited or deleted by tapping them (showDrawing). */
 const lastContent=ed=>[...ed.childNodes].reverse().find(n=>!isBlankNode(n))||null;
-function nodeBottom(n){const r=document.createRange();r.selectNode(n);return r.getBoundingClientRect().bottom}
-// The handwriting a note ends with, if it does: writing below it carries on in the same picture.
-const endDrawing=n=>n?.nodeType!==1||n.textContent.trim()?null:n.matches('img[data-drawing]')?n:n.querySelectorAll('img').length===1?n.querySelector('img[data-drawing]'):null;
 /* The handwriting is a picture inside the text; while writing, a canvas lies exactly over that picture, so the
-   note's text never holds anything unfinished. penEvent: the pen touch that started it. */
-function startWriting(editor,img=null,penEvent=null){
+   note's text never holds anything unfinished. */
+function startWriting(editor,img){
  if(writing)writing.finish();
  const host=editor.closest('.note-sheet'),bar=document.querySelector(`.editor-toolbar[data-target="${editor.id}"]`);if(!host||!bar)return false;
  const scroller=editor.closest('.modal')||document.scrollingElement;
- let addedLine=null;
- if(!img){
-  // With the caret in the middle of the note, write there; otherwise at the end.
-  const sel=getSelection(),at=!penEvent&&sel.rangeCount&&editor.contains(sel.getRangeAt(0).startContainer)?sel.getRangeAt(0).startContainer:null;
-  const last=lastContent(editor);let block=at===editor?null:at;while(block&&block.parentNode!==editor)block=block.parentNode;
-  const middle=block&&last&&block!==last&&(block.compareDocumentPosition(last)&Node.DOCUMENT_POSITION_FOLLOWING);
-  img=middle?null:endDrawing(last);
-  if(!img){
-   img=document.createElement('img');img.dataset.drawing='1';img.dataset.inkBlank='1';img.alt='Handwriting';
-   const cell=middle&&(at.nodeType===1?at:at.parentElement).closest('li,td,th');
-   if(cell&&editor.contains(cell))cell.append(img);
-   else{const after=middle?block:last;if(after)after.after(img);else editor.prepend(img)}
-   if(img.parentNode===editor&&!img.nextSibling){addedLine=document.createElement('p');addedLine.innerHTML='<br>';img.after(addedLine)}
-  }
- }
  const editId=img.dataset.img||'';let firstStrokes=[],firstSrc='',firstPaper=inkPaper();
  if(editId){
   firstSrc=imgCache.get(editId)||img.getAttribute('src')||'';const saved=readInk(firstSrc);
@@ -2823,10 +2809,10 @@ function startWriting(editor,img=null,penEvent=null){
  const finish=(type=false)=>{
   pad.endStroke();
   if(!img.isConnected){if(saver.waiting())saver.keep();if(writing)stop();return}
-  stop();const had=saver.started();let next=img.nextSibling;
+  stop();const had=saver.started();const next=img.nextSibling;
   if(!dirty()||!pad.strokes.length){
    if(!dirty()&&editId){img.src=firstSrc;img.dataset.img=editId}
-   else{img.remove();if(addedLine?.isConnected&&isBlankNode(addedLine)&&editor.childNodes.length>1){if(next===addedLine)next=null;addedLine.remove()}}
+   else img.remove();
    saver.drop();if(had||(editId&&!pad.strokes.length))noteChanged();
   }else{img.src=saver.end();noteChanged()}
   if(type){editor.focus({preventScroll:true});if(next?.nodeType===1&&next.isConnected)placeCaret(next)}
@@ -2837,11 +2823,55 @@ function startWriting(editor,img=null,penEvent=null){
  const penBelow=e=>{const r=page.getBoundingClientRect();if(e.clientY<r.bottom||lastContent(editor)!==img)return false;if(roomFor((e.clientY-r.top)/r.width*INK_W))layout();pad.down(e);return true};
  writing={editor,finish,penBelow};
  pad.show();roomFor(bottom());
- if(penEvent){const r=img.getBoundingClientRect();if(r.width)roomFor((penEvent.clientY-r.top)/r.width*INK_W)}
  layout();sizes.observe(editor);sizes.observe(host);
- if(penEvent)pad.down(penEvent);else page.scrollIntoView({block:'nearest'});
+ page.scrollIntoView({block:'nearest'});
  return true;
 }
+/* A tapped drawing gets a frame with what can be done with it. In a page note, where the pen writes on top of
+   everything, a drawing that came from a typed note can be viewed or deleted. */
+let closeDrawing=()=>{};
+function showDrawing(img){
+ closeDrawing();
+ const editor=img.closest('.note-editor'),host=editor.closest('.note-sheet'),page=!!pageOf(img),frame=document.createElement('div');frame.className='draw-frame';
+ const btn=(k,label,ico,cls='')=>`<button type="button" class="${cls}" data-draw-${k}>${tbIco(ico)}${label}</button>`;
+ frame.innerHTML=`<div role="group" aria-label="Drawing">${page?btn('view','View','M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0'):btn('edit','Edit','M4 20l1-4L16 5l3 3L8 19zM14 7l3 3')}${btn('delete','Delete','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13','is-danger')}</div>`;
+ const place=()=>{if(!img.isConnected)return closeDrawing();const r=img.getBoundingClientRect(),h=host.getBoundingClientRect();frame.style.cssText=`left:${r.left-h.left-host.clientLeft}px;top:${r.top-h.top-host.clientTop}px;width:${r.width}px;height:${r.height}px`};
+ host.append(frame);place();
+ const sizes=new ResizeObserver(place);sizes.observe(editor);sizes.observe(img);
+ const outside=e=>{if(!frame.contains(e.target))closeDrawing()},key=e=>{if(e.key!=='Escape')return;e.preventDefault();e.stopPropagation();closeDrawing()};
+ document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',key,true);
+ closeDrawing=()=>{closeDrawing=()=>{};sizes.disconnect();document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',key,true);frame.remove()};
+ frame.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return closeDrawing();
+  closeDrawing();
+  if('drawEdit' in b.dataset){if(!startWriting(editor,img))toast('This drawing isn’t on this device yet. Go online and open the note again.',4000)}
+  else if('drawView' in b.dataset)openImageViewer(img.src,img.alt,editor);
+  else{
+   // Deleted the way typing deletes, so the note's own Undo brings it back.
+   editor.focus({preventScroll:true});const r=document.createRange(),s=getSelection();r.selectNode(img);s.removeAllRanges();s.addRange(r);document.execCommand('delete');
+   if(img.isConnected)img.remove();
+   editor.dispatchEvent(new Event('input',{bubbles:true}));toast('Drawing deleted. Tap Undo to bring it back.',3500);
+  }
+ });
+ frame.querySelector('button').focus({preventScroll:true});
+}
+/* Typed note -> page note: the text stays and can be written on. Asked first, because it can't be turned back. */
+function askForPage(prefix){
+ const note=resolveNote(prefix),editor=document.getElementById(prefix+'Body'),host=editor?.closest('.note-sheet'),actions=host?.querySelector('.lesson-actions');if(!note||note.page||!actions)return;
+ closeDrawing();
+ const old=host.querySelector('.to-page-ask');if(old)return old.remove();
+ const box=document.createElement('div');box.className='to-page-ask';box.setAttribute('role','group');
+ box.innerHTML='<b>Change to a handwriting note?</b><p>Your text stays, and you can write and draw on top of it. It can’t be changed back to a typed note.</p><div><button type="button" class="ghost">Cancel</button><button type="button" class="primary">Change</button></div>';
+ actions.after(box);
+ const [no,yes]=box.querySelectorAll('button');no.onclick=()=>box.remove();yes.focus({preventScroll:true});
+ yes.onclick=()=>{
+  if(writing)writing.finish();closeDrawing();
+  const title=document.getElementById(prefix+'Title');if(title)note.title=title.value;
+  note.body=editorBodyHtml(editor);note.page=true;note.updated=Date.now();save();writeNewPage=true;
+  prefix==='gn'?generalModal(note):renderNotebook();
+ };
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-to-page]');if(b)askForPage(b.dataset.toPage)});
 /* ---- Page notes ----
  A page note (note.page) is a sheet of paper: always PAGE_W wide inside, on every device, and only zoomed to fit,
  so its text wraps the same everywhere and ink can lie on top of words. note.ink is the id of its handwriting,
@@ -2957,7 +2987,11 @@ async function setupPage(prefix){
    moved=true;g.box=[g.box[0]+dx,g.box[1]+dy,g.box[2]+dx,g.box[3]+dy];
    for(const n of g.of){const o=strokes[n],s={...o,x:(o.x||0)+dx,y:(o.y||0)+dy},el=nodes.get(o);nodes.delete(o);nodes.set(s,el);move(el,s);next[n]=s}
   }
-  if(moved){strokes=next;keeper().soon()}
+  if(moved){
+   // Undo steps know the strokes where they are now.
+   const now=new Map(strokes.map((s,i)=>[s,next[i]]));for(const l of [history.undo,history.redo])l.forEach((a,i)=>{l[i]=a.map(s=>now.get(s)||s)});
+   strokes=next;keeper().soon();
+  }
   seen.strokes=strokes;seen.text=now;room();
  };
  const saveNote=()=>{const n=resolveNote(prefix);if(!n||n.id!==note.id)return;n.body=editorBodyHtml(editor);n.updated=Date.now();markEditedNow();save()};
@@ -2971,6 +3005,20 @@ async function setupPage(prefix){
   }else s.end();
   savedStrokes=strokes;savedId=note.ink||'';
  };
+ /* One Undo for the page: typing and handwriting go back in the order they were made. A handwriting step is next
+    when the text is again what it was when the line was drawn, or when the text has nothing left to undo. */
+ const history=inkHistory(),textNow=()=>editorBodyHtml(editor);
+ const step=back=>{
+  const [from,to]=back?[history.undo,history.redo]:[history.redo,history.undo],i=history.undo.length-(back?1:0);
+  if(!from.length||history.marks[i]!==textNow()){const was=textNow();document.execCommand(back?'undo':'redo');if(!from.length||textNow()!==was)return}
+  to.push(strokes);strokes=from.pop();show();look();keeper().soon();if(!strokes.length)settle();
+ };
+ // New text ends what could be redone.
+ editor.addEventListener('input',e=>{if(e.inputType&&!e.inputType.startsWith('history')&&history.redo.length){history.redo.length=0;history.marks.length=history.undo.length}});
+ editor.addEventListener('keydown',e=>{
+  const key=e.key.toLowerCase();if(!(e.ctrlKey||e.metaKey)||e.altKey||(key!=='z'&&key!=='y'))return;
+  e.preventDefault();step(key==='z'&&!e.shiftKey);
+ });
  const start=(penEvent=null)=>{
   if(loading){startSoon=true;return false}// starts by itself once the handwriting is here
   if(locked){toast('This page’s handwriting isn’t on this device yet. Go online and open the note again before writing.',5000);return false}
@@ -2991,7 +3039,8 @@ async function setupPage(prefix){
     editor.focus({preventScroll:true});if(r&&editor.contains(r.startContainer)){const s=getSelection();s.removeAllRanges();s.addRange(r)}
    }};
   const changed=()=>{strokes=pad.strokes;show();keeper().soon();if(!sheet.isConnected){stop();settle()}};
-  const pad=inkPad({bar,el:cover,view,steady:inkSteady(editor,scroller),strokes,paper:sheet.dataset.paper,maxH:PAGE_MAX_INK,changed,
+  history.mark=textNow();
+  const pad=inkPad({bar,history,el:cover,view,steady:inkSteady(editor,scroller),strokes,paper:sheet.dataset.paper,maxH:PAGE_MAX_INK,changed,
    onPaper(){setPaper(pad.paper);note.paper=pad.paper;saveNote()},done:t=>finish(t)});
   const stop=()=>{off();status=()=>{};sheet.classList.remove('is-writing');pad.hide();writing=null};
   const finish=(type=false)=>{
@@ -3008,7 +3057,7 @@ async function setupPage(prefix){
   }
   return true;
  };
- pageSheets.set(sheet,{start,editor});
+ pageSheets.set(sheet,{start,editor,step});
  // Runs before the note itself is saved. Pictures and fonts that load late change the layout without an edit.
  editor.addEventListener('input',follow);editor.addEventListener('load',()=>{if(!writing)look()},true);
  editor.addEventListener('focusin',()=>{if(!saver)look()});editor.addEventListener('focusout',()=>{if(!writing)settle()});
@@ -3029,29 +3078,23 @@ async function setupPage(prefix){
 // New note or lesson: typed, or a page to write on.
 function chooseNoteKind(title,pick){
  const card=(kind,ico,name,text)=>`<button type="button" class="card note-kind" data-note-kind="${kind}">${tbIco(ico)}<b>${name}</b><span>${text}</span></button>`;
- openModal(title,`<div class="note-kinds">${card('typed','M5 4h14M5 9h14M5 14h9M5 19h6','For typing','Text fits any screen. You can also write or draw between paragraphs.')}${card('page','M6 3h12v18H6zM9 16l1-3 5-5 2 2-5 5z','For handwriting','Like a sheet of paper. Write or draw anywhere with a finger, pen or mouse, even on top of typed words.')}</div>`);
+ openModal(title,`<div class="note-kinds">${card('typed','M5 4h14M5 9h14M5 14h9M5 19h6','For typing','Typing only. Best for long notes, lists and tables. Text fits any screen.')}${card('page','M6 3h12v18H6zM9 16l1-3 5-5 2 2-5 5z','For handwriting','Write, draw and type on a sheet of paper, with a finger, pen or mouse.')}</div>`);
  $$('[data-note-kind]').forEach(b=>b.onclick=()=>{$('#modalRoot').innerHTML='';writeNewPage=b.dataset.noteKind==='page';pick(writeNewPage)});
  $('[data-note-kind]').focus();
 }
-/* A pen writes as soon as it touches a page, or handwriting or the empty part of a typed note; on typed text there
-   it still selects. Cancelling the touch that comes with it stops the tablet from scrolling or turning ink into text. */
+/* A pen writes as soon as it touches a page. In a typed note it only does while a drawing there is being edited.
+   Cancelling the touch that comes with it stops the tablet from scrolling or turning ink into text. */
 let penTouch=false;
 document.addEventListener('pointerdown',e=>{
  penTouch=false;if(e.pointerType!=='pen')return;
  const page=pageOf(e.target),ed=page?.editor||e.target.closest?.('.note-editor');if(!ed||ed.closest('.is-preview'))return;
- let ok=false;
- if(page)ok=writing?.editor!==ed&&page.start(e);
- else{
-  const pic=e.target.closest('img[data-drawing]');
-  if(pic)ok=!!pic.dataset.img&&startWriting(ed,pic,e);
-  else{const last=lastContent(ed);if(!last||e.clientY>nodeBottom(last))ok=writing?.editor===ed&&writing.penBelow(e)||startWriting(ed,null,e)}
- }
+ const ok=page?writing?.editor!==ed&&page.start(e):writing?.editor===ed&&writing.penBelow(e);
  if(ok){penTouch=true;e.preventDefault();e.stopPropagation()}
 },true);
 ['touchstart','touchmove'].forEach(t=>document.addEventListener(t,e=>{if(penTouch&&e.cancelable&&e.target.closest?.('.note-editor,.page-sheet'))e.preventDefault()},{passive:false,capture:true}));
 try{if(localStorage.getItem(INK_PEN_KEY)==='1')document.documentElement.classList.add('has-pen')}catch{}
 document.addEventListener('mousedown',e=>{if(e.target.closest('[data-draw],.ink-bar button:not([data-ink-range]),.page-zoom button'))e.preventDefault()});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-draw]');if(!b)return;const ed=document.getElementById(b.closest('.editor-toolbar').dataset.target),page=pageOf(ed);page?page.start():startWriting(ed)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-draw]');if(b)pageOf(document.getElementById(b.closest('.editor-toolbar').dataset.target))?.start()});
 /* ---- Preview ---- The note as a reader sees it: no tools, and nothing can be changed by accident. */
 function setPreview(editor,on){
  const host=editor?.closest('.note-sheet'),bar=host?.querySelector('.editor-toolbar');if(!bar||host.classList.contains('is-preview')===on)return;
@@ -3198,6 +3241,7 @@ if(tbBtn){
    tableCaret=null;insertTable(editor,r,c);
   }
   else if(cmd==='tableAction')tableAction(editor,tbBtn.dataset.val);
+  else if((cmd==='undo'||cmd==='redo')&&pageOf(editor))pageOf(editor).step(cmd==='undo');
   else document.execCommand(cmd,false,null);
   closeToolbarMenus();
   editor.dispatchEvent(new Event('input',{bubbles:true}));
