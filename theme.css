@@ -598,3 +598,63 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .tone-own input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 @media(max-width:480px){.tones{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .tone-own:not(.active):has(#accentPastel) i{background:conic-gradient(#f3bfcb,#f3dd98,#cfe0ab,#afdfcb,#b3d7ee,#d8c4ec,#f3bfcb)}
+
+/* Notes › Write: the page to write on lies in the note itself, and its tools take the place of the typing tools.
+   The paper stays white in dark mode, as ink colors expect. */
+.editor-toolbar button.tb-draw{width:auto;padding:0 9px;display:inline-flex;align-items:center;gap:5px}
+.editor-toolbar.is-writing>:not(.ink-bar){display:none}
+.note-editor img[data-drawing]{display:block;width:100%!important;max-width:100%;max-height:none;margin:8px 0;background:#fff;cursor:pointer;touch-action:pan-y}
+.has-pen .note-sheet>.note-editor{padding-bottom:35vh}
+.ink-page{position:absolute;z-index:5;background:#fff;border-radius:10px;box-shadow:0 0 0 2px var(--accent-soft),0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.ink-page canvas{position:absolute;inset:0;width:100%;height:100%}
+.ink-live.is-hl{mix-blend-mode:multiply}
+.ink-bar{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.ink-group{display:inline-flex;align-items:center;gap:2px}.ink-group[hidden]{display:none}
+.ink-bar .ink-btn{width:36px;height:36px;display:grid;place-items:center;padding:0}
+.ink-bar .ink-btn:disabled{opacity:.35}
+.ink-bar .ink-btn[aria-pressed="true"],.ink-bar .ink-finger[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-text,var(--accent))}
+.ink-bar .ink-btn i{width:18px;border-radius:4px;background:currentColor}
+.ink-bar .ink-color{width:30px;height:30px;padding:4px;border-radius:50%;background:var(--c);background-clip:content-box}
+.ink-bar .ink-color:hover{background:var(--c);background-clip:content-box}
+.ink-bar .ink-color[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink)}
+.ink-bar .ink-type{width:auto;height:36px;padding:0 12px;border:1px solid var(--line-strong,var(--line));background:var(--panel);font-size:13px}
+.ink-bar .ink-paper{width:auto;height:36px;padding-top:0;padding-bottom:0;font-size:13px}
+.ink-bar .ink-finger{width:auto;height:36px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ink-bar .ink-finger[hidden]{display:none}
+.ink-bar button:focus-visible{outline:2px solid var(--accent-text,var(--accent));outline-offset:1px}
+.ink-status{margin-left:auto;box-sizing:border-box;width:88px;height:19px;line-height:19px;white-space:nowrap;padding-right:6px;text-align:right;font-size:12.5px;color:var(--muted)}
+@media(max-width:1100px){.ink-bar{gap:3px 6px}.ink-bar .ink-btn{width:31px;height:33px}.ink-bar .ink-color{width:27px;height:27px;padding:4px}.ink-bar .ink-type{height:33px;padding:0 9px}.ink-bar .ink-paper,.ink-bar .ink-finger{height:33px}}
+
+/* Tablets: the lesson list goes above the lesson, as on phones, so the page has the full width to write and draw on */
+@media(min-width:761px) and (max-width:1100px){.notebook{grid-template-columns:minmax(0,1fr);min-height:0}.notebook-side{border-right:0;border-bottom:1px solid var(--line)}.notebook-side #lessonList{max-height:220px;overflow-y:auto}.notebook-main{padding:20px}}
+
+/* Page notes: a sheet of paper that is the same width inside on every screen and is only zoomed. Lines are 32px
+   apart, so typed text sits on lined paper. The sheet stays white in dark mode, as ink colors expect. */
+.page-box{position:relative;margin:0 -26px}
+.page-zoom{display:flex;justify-content:flex-end;gap:2px;margin-bottom:8px;padding:0 4px}
+.page-zoom button{min-width:34px;height:32px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+.page-zoom button:hover{background:var(--panel2);color:var(--ink)}
+.page-missing{margin:0 0 10px;padding:10px 14px;border-radius:10px;background:var(--panel2);font-size:13px}
+.page-view{overflow-x:auto;overflow-y:hidden;padding:3px;border-radius:8px}
+.page-size{position:relative;margin:0 auto}
+.page-sheet{--panel:#fff;--panel2:#f4f7f9;--ink:#17212b;--muted:#5f6c79;--line:#d9e0e6;--accent-text:color-mix(in srgb,var(--accent) 78%,#000);--accent-soft:color-mix(in srgb,var(--accent) 12%,#fff);position:relative;display:flex;width:800px;transform-origin:0 0;font-family:var(--font);letter-spacing:normal;background-color:#fff;color:var(--ink);border-radius:6px;box-shadow:0 0 0 1px rgba(25,45,55,.14),0 6px 22px rgba(25,45,55,.12)}
+.page-sheet[data-paper="lined"]{background-image:linear-gradient(transparent 31px,#d5dfe6 31px);background-size:100% 32px}
+.page-sheet[data-paper="grid"]{background-image:linear-gradient(transparent 31px,#dde5eb 31px),linear-gradient(90deg,transparent 31px,#dde5eb 31px);background-size:32px 32px}
+.page-sheet[data-paper="dots"]{background-image:radial-gradient(circle at 16px 16px,#b3c0ca 1.3px,transparent 1.8px);background-size:32px 32px}
+.note-sheet .page-sheet .note-editor{flex:none;box-sizing:border-box;width:800px;padding:32px 48px 64px;min-height:0;font-size:17px;line-height:32px;color:var(--ink);overflow-wrap:anywhere}
+.note-sheet .page-sheet .note-editor :is(p,div,ul,ol,h2,h3){margin:0}
+.note-sheet .page-sheet .note-editor h2{font-size:24px;line-height:32px}.note-sheet .page-sheet .note-editor h3{font-size:19px;line-height:32px}
+.note-sheet .page-sheet .note-editor blockquote{margin:0;padding:0 14px}
+.page-sheet.is-empty::before{content:"Type here, or write anywhere on the page";position:absolute;left:48px;top:32px;font-size:17px;line-height:32px;font-style:italic;color:#94a0ab;pointer-events:none}
+.page-ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.page-ink.is-hl{mix-blend-mode:multiply}
+.page-cover{position:absolute;inset:0;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.page-sheet.is-writing .page-cover{display:block}
+.page-sheet.is-writing{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent),0 6px 22px rgba(25,45,55,.12)}
+.note-kinds{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.note-kind{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:20px;border:1px solid var(--line);text-align:left;color:var(--ink);cursor:pointer}
+.note-kind:hover,.note-kind:focus-visible{border-color:var(--accent);outline:0;box-shadow:0 0 0 1px var(--accent)}
+.note-kind .tb-ico{width:28px;height:28px;stroke-width:1.6;color:var(--accent-text,var(--accent))}
+.note-kind b{font-size:15px}.note-kind span{font-size:13px;line-height:1.45;color:var(--muted);font-weight:400}
+@media(max-width:1100px){.notebook-main:has(.page-box){padding:10px}.note-sheet:has(.page-box){padding-left:14px;padding-right:14px}.note-sheet .page-box{margin:0 -10px}.note-sheet:has(.page-box) .editor-toolbar{margin-left:-6px;margin-right:-6px}}
+@media(max-width:480px){.note-kinds{grid-template-columns:1fr}}
