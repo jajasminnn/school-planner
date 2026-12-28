@@ -738,6 +738,6 @@ body:has(.ink-panel:not([hidden])) .note-jump{display:none}
 .draw-frame button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:13px;font-weight:650;box-shadow:0 3px 12px rgba(15,30,40,.2)}
 .draw-frame button:hover{border-color:var(--accent)}.draw-frame .is-danger{color:var(--danger,#c0392b)}.draw-frame .tb-ico{width:16px;height:16px}
 .to-page .tb-ico{width:16px;height:16px}
-.to-page-ask{flex:1 1 100%;box-sizing:border-box;width:100%;margin:10px 0 2px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:13px;color:var(--ink)}
+.to-page-ask{grid-column:1/-1;flex:1 1 100%;box-sizing:border-box;width:100%;margin:10px 0 2px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:13px;color:var(--ink)}
 .to-page-ask p{margin:5px 0 12px;line-height:1.5;color:var(--muted)}.to-page-ask div{display:flex;justify-content:flex-end;gap:8px}
 @media(max-width:620px){.to-page span{display:none}.note-sheet .lesson-actions:has(.to-page){gap:2px;justify-content:space-between}.note-sheet .lesson-actions:has(.to-page) .lesson-action{padding-left:6px;padding-right:6px;margin-left:0;margin-right:0}}
