@@ -345,7 +345,7 @@ const pdfButtonHtml=prefix=>`${resolveNote(prefix)?.page?'':`<button type="butto
 // Save as PDF: print only this note (title, subject, date, text and pictures) from a hidden frame. The print
 // dialog's "Save as PDF" destination makes the file; the frame's title becomes the suggested file name.
 const PRINT_CSS=()=>`@page{margin:18mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:12pt/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#17212b}h1{font-size:22pt;line-height:1.2;margin:0 0 4pt}.meta{color:#6c7785;font-size:10pt;margin:0 0 16pt;padding-bottom:10pt;border-bottom:1px solid #e4e9ed}h2{font-size:15pt;margin:14pt 0 4pt}h3{font-size:13pt;margin:12pt 0 4pt}p{margin:0 0 8pt}ul,ol{margin:0 0 8pt;padding-left:18pt}blockquote{margin:8pt 0;padding:6pt 12pt;border-left:3px solid ${userAccent()};background:${tintColor(userAccent(),.08)};color:#4a5560}a{color:${isLightColor(userAccent())?'#33505c':userAccent()}}img{max-width:100%;max-height:230mm;border-radius:6px;margin:4pt 0;break-inside:avoid}h1,h2,h3{break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6pt 0 10pt;break-inside:auto}tr{break-inside:avoid}td,th{border:1px solid #cfd7dd;padding:5pt 7pt;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f8}`;
-const PAGE_PRINT_CSS='html,body{background:#fff!important;height:auto!important;overflow:visible!important}main{display:block}.note-sheet{all:unset;display:block}.page-sheet{zoom:.82;box-shadow:none!important;border-radius:0!important}.page-sheet .note-editor{min-height:0!important;padding-bottom:0!important}.page-cover{display:none}.page-sheet{isolation:isolate}.print-paper{position:absolute;left:0;top:0;width:800px;height:100%;overflow:hidden;z-index:-1}';
+const PAGE_PRINT_CSS='html,body{background:#fff!important;height:auto!important;overflow:visible!important}main{display:block}.note-sheet{all:unset;display:block}.page-sheet{zoom:.82;box-shadow:none!important;border-radius:0!important}.page-sheet .note-editor{min-height:0!important;padding-bottom:0!important}.page-cover{display:none}.page-sheet{isolation:isolate}.print-paper{position:absolute;left:0;top:0;width:800px;height:100%;overflow:hidden;z-index:-1}.page-sheet.is-design{zoom:.724;margin:0 auto}.page-sheet:not([data-border=none]) .print-paper{clip-path:inset(4px)}';
 const PAGE_PRINT_H=990;// fits under the title on A4 and Letter
 async function saveNoteAsPdf(prefix){
  const n=resolveNote(prefix),body=$('#'+prefix+'Body');if(!n||!body)return;
@@ -357,8 +357,10 @@ async function saveNoteAsPdf(prefix){
  const sheet=body.closest('.page-sheet'),c=(sheet||body).cloneNode(true);
  if(sheet){c.style.transform='';c.style.minHeight=Math.max(0,parseFloat(c.style.minHeight)>PAGE_MIN_H?parseFloat(c.style.minHeight)-200:0)+'px';c.classList.remove('is-writing','is-empty');
   // Colored or lined paper fills at least one printed page, also when there is little or no text.
-  const {paper,tint}=c.dataset,h=Math.ceil(sheet.offsetHeight*PAGE_UNIT);if(paper!=='blank'||tint!=='white')c.style.minHeight=Math.max(PAGE_PRINT_H,parseFloat(c.style.minHeight))+'px';
-  c.style.backgroundImage='none';c.insertAdjacentHTML('afterbegin',inkPaperPrint(paper,h))}
+  const {paper,tint,border}=c.dataset,h=Math.ceil(sheet.offsetHeight*PAGE_UNIT);
+  if(isDesign(paper)){c.style.minHeight=sheet.style.minHeight;c.classList.add('is-design')}
+  else if(paper!=='blank'||tint!=='white'||border!=='none')c.style.minHeight=Math.max(PAGE_PRINT_H,parseFloat(c.style.minHeight))+'px';
+  c.style.backgroundImage='none';c.insertAdjacentHTML('afterbegin',inkPaperPrint(inkLook(paper,border),h))}
  const styles=sheet?[...document.querySelectorAll('link[rel="stylesheet"]')].map(l=>`<link rel="stylesheet" href="${esc(l.href)}">`).join(''):'';
  await Promise.all([...c.querySelectorAll('img[data-img]')].map(async i=>{if(!i.getAttribute('src')){const s=await loadImageSrc(i.dataset.img);if(s)i.src=s;else i.remove()}}));
  c.querySelectorAll('img[data-drawing]').forEach(i=>{i.src=inkPrintSrc(i.src)});
@@ -369,6 +371,8 @@ async function saveNoteAsPdf(prefix){
  d.open();d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>${styles}<style>${PRINT_CSS()}${sheet?PAGE_PRINT_CSS:''}</style></head><body><h1>${esc(title)}</h1>${meta?`<p class="meta">${esc(meta)}</p>`:''}<main>${sheet?`<div class="note-sheet">${c.outerHTML}</div>`:c.innerHTML}</main></body></html>`);d.close();
  await Promise.all([...d.querySelectorAll('link')].map(l=>l.sheet?0:new Promise(r=>{l.onload=l.onerror=r;setTimeout(r,4000)})));if(sheet)await d.fonts?.ready;
  await Promise.all([...d.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
+ // The border goes around the page as it is now, printed.
+ const ps=d.querySelector('.page-sheet');if(ps){const r=ps.getBoundingClientRect();drawDecor(ps.querySelector('.page-decor'),ps.dataset,Math.round(r.height/r.width*PAGE_W))}
  f.contentWindow.addEventListener('afterprint',()=>setTimeout(()=>f.remove(),500));
  f.contentWindow.focus();f.contentWindow.print();
 }
@@ -2152,6 +2156,7 @@ function inkTile(paper,small=false){
   case 'iso':return {w:400,h:693,p:[['M0 0L400 693M400 0L0 693M0 346.5h400M0 0h400M0 693h400',10,.2]]};
   case 'cornell':return {w:W,h:400,p:[rule,['M2700 0v400',16,.5,'#d9534f']]};
   case 'check':return {w:W,h:400,p:[rule,['M190 120h190v190h-190z',14,.5]]};
+  case 'checkin':return {w:W,h:400,p:[rule,['M500 120h190v190h-190z',14,.5]]};
   case 'music':return {w:W,h:1200,p:[[every(5,125,i=>`M0 ${i+350}h${W}`),11,.42]]};
  }
  return null;
@@ -2422,6 +2427,68 @@ function readInk(src){
   return {strokes,paper:inkIn(INK_PAPERS,root.dataset.paper),tint:inkIn(INK_TINTS,root.dataset.tint)};
  }catch{return null}
 }
+/* ---- Page designs and borders ----
+ Only for page notes. They are drawn in one picture behind the text and the ink, in CSS pixels of the 800 wide sheet.
+ A design (note.paper) is PAGE_TILE high and repeats down a long page; a border (note.border) goes around the whole page. */
+const INK_DESIGNS=[['summary','Lesson summary'],['todo','To-do and notes'],['week','Weekly plan'],['vocab','Vocabulary'],['qa','Q and A'],['mind','Mind map']];
+const INK_BORDERS=[['none','No border'],['frame','Classic frame'],['stitch','Stitched'],['flowers','Flower corners'],['vine','Leafy vine'],['lace','Scalloped lace'],['hearts','Hearts and stars'],['bow','Ribbon bow'],['clouds','Clouds'],['cat','Peeking cat'],['checker','Checkered'],['spiral','Spiral notebook'],['washi','Washi tape']];
+const PAGE_TILE=1120,isDesign=k=>INK_DESIGNS.some(x=>x[0]===k);
+// Inside a border the boxes of the checklist move in, so the border doesn't cover them.
+const inkLook=(paper,border)=>paper==='check'&&border!=='none'?'checkin':paper;
+const dLine=(x,y,X,Y,c='#a3b8c4',w=1.2)=>`<path d="M${x} ${y}L${X} ${Y}" stroke="${c}" stroke-width="${w}" fill="none"/>`;
+const dRows=(x,X,y,n,step=32)=>{let d='';for(let i=0;i<n;i++)d+=`M${x} ${y+i*step}H${X}`;return `<path d="${d}" stroke="#a3b8c4" stroke-width="1.2" fill="none"/>`};
+const dBox=(x,y,w,h,r,fill,stroke='none',sw=1.2,more='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${more}/>`;
+const dText=(x,y,t,size=17,mid=false)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="650" fill="#4f6875"${mid?' text-anchor="middle"':''}>${t}</text>`;
+const dAt=(x,y,s,r,g)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${g}</g>`;
+// first, last: which of its repeats on a long page this is.
+function pageDesign(k,first=true,last=true){
+ const colors=['#fbd5dc','#fde3c8','#fcf1c2','#d8efd6','#d3e8f8','#e4dbf7'];
+ switch(k){
+  case 'summary':return dText(48,57,'Topic')+dLine(102,63.5,520,63.5)+dText(548,57,'Date')+dLine(594,63.5,752,63.5)+dBox(44,74,712,30,8,'#dcebf5')+dText(58,95,'Main ideas')+dRows(48,752,141.5,12)+dBox(44,520,712,30,8,'#fde7c9')+dText(58,541,'Important words')+dRows(48,752,587.5,7)+dBox(44,808,712,264,14,'#e6f4ea')+dText(62,836,'Summary');
+  case 'todo':{const n=last?31:35;let s='';// the list goes on without a gap, so typed tasks keep their boxes
+   for(let i=0;i<n;i++)s+=dBox(48,83+i*32,17,17,4,'none','#6f8c9a',1.6);return (first?dText(48,59,'To do',23):'')+s+dRows(78,376,107.5,n)+dBox(400,32,356,1040,16,'#fff3c4')+dText(422,61,'Notes',20)+dRows(422,734,107.5,30)}
+  case 'week':return dText(48,59,'My week',23)+['Monday','Tuesday','Wednesday','Thursday','Friday','Weekend'].map((d,i)=>{const x=44+i%2*362,y=76+(i>>1)*336;return `<path d="M${x} ${y+38}v-24a14 14 0 0 1 14-14h322a14 14 0 0 1 14 14v24z" fill="${colors[i]}"/>`+dBox(x,y,350,324,14,'none','#a3b8c4',1.4)+dText(x+175,y+25,d,17,true)}).join('');
+  case 'vocab':return dBox(44,42,712,40,10,'#e4dbf7')+dText(58,68,'Word')+dText(290,68,'Meaning')+dRows(44,756,143.5,15,64)+dLine(272,42,272,1039.5);
+  case 'qa':{let s='';for(let i=0;i<5;i++){const y=48+i*192,tag=(cy,c,t)=>`<circle cx="64" cy="${cy}" r="15" fill="${c}"/>`+dText(64,cy+6,t,17,true);s+=tag(y+16,'#cfe6f7','Q')+tag(y+48,'#d3ecd2','A')+dRows(92,752,y+31.5,5)}return s}
+  case 'mind':return [[166,250],[634,250],[150,576],[650,576],[166,902],[634,902]].map(([x,y],i)=>dLine(400,576,x,y,'#b3c4cd',4)+`<ellipse cx="${x}" cy="${y}" rx="112" ry="76" fill="${colors[[0,1,3,4,5,2][i]]}"/>`).join('')+'<ellipse cx="400" cy="576" rx="124" ry="86" fill="#fff" stroke="#50707f" stroke-width="3"/>';
+ }
+ return '';
+}
+const dFlower=c=>[0,72,144,216,288].map(r=>`<ellipse cy="-7" rx="4.6" ry="6.5" fill="${c}" transform="rotate(${r})"/>`).join('')+'<circle r="3.6" fill="#f3c64e"/>',dLeaf=(c='#8dbb8a')=>`<path d="M0 0C5-6 5-14 0-20C-5-14-5-6 0 0Z" fill="${c}"/>`;
+const dHeart='<path d="M0 7C-12-2-7-10 0-4C7-10 12-2 0 7Z" fill="#f29bb0"/>',dStar='<path d="M0-8 2.3-2.6 8-2.3 3.6 1.5 5 7.2 0 4-5 7.2-3.6 1.5-8-2.3-2.3-2.6Z" fill="#f4c653"/>';
+const dPaw='<g fill="#d8a47f"><ellipse cy="3" rx="6" ry="5"/><circle cx="-7" cy="-3" r="2.6"/><circle cx="-2.5" cy="-6.5" r="2.6"/><circle cx="2.5" cy="-6.5" r="2.6"/><circle cx="7" cy="-3" r="2.6"/></g>';
+const dCat='<path d="M-30 0C-32-22-28-30-24-44L-10-34H10L24-44C28-30 32-22 30 0Z" fill="#f2c9a1"/><path d="M-22-36-12-31-21-26ZM22-36 12-31 21-26Z" fill="#eea9a0"/><circle cx="-11" cy="-17" r="2.7" fill="#4a3a33"/><circle cx="11" cy="-17" r="2.7" fill="#4a3a33"/><path d="M-4-11Q-2-8 0-11Q2-8 4-11" fill="none" stroke="#4a3a33" stroke-width="1.6" stroke-linecap="round"/><circle cx="-18" cy="-10" r="3.5" fill="#f3b3ab"/><circle cx="18" cy="-10" r="3.5" fill="#f3b3ab"/>';
+const dBow='<path d="M0 0C-10-14-26-14-25 0C-26 14-10 13 0 0C10-14 26-14 25 0C26 14 10 13 0 0Z" fill="#f3a7bb"/><path d="M-2 3-11 25-4 21 0 27 4 21 11 25 2 3Z" fill="#f3a7bb"/><circle r="5" fill="#d9718d"/>';
+const dCloud='<path d="M-20 8a8 8 0 0 1 1-16 12 12 0 0 1 22-4 10 10 0 0 1 15 8 6.5 6.5 0 0 1 1 12Z" fill="#e8f4fd" stroke="#9cc6e3" stroke-width="1.4"/>';
+// The border k around a page of W by H. The paper's lines stop at it: its edge is filled with the paper's color first.
+function pageBorder(k,W,H,fill){
+ const edge=(t,r,b,l)=>`<path d="M0 0H${W}V${H}H0ZM${l} ${t}V${H-b}H${W-r}V${t}Z" fill="${fill}"/>`,frame=(m,c,w,r=0,more='')=>dBox(m,m,W-2*m,H-2*m,r,'none',c,w,more);
+ const spread=(a,b,step)=>{const n=Math.max(1,Math.round((b-a)/step));return Array.from({length:n+1},(_,i)=>+(a+(b-a)*i/n).toFixed(2))};
+ // Points around the page, m from the edge: [x, y, side]
+ const around=(m,step)=>[...spread(m,W-m,step).flatMap(x=>[[x,m,0],[x,H-m,2]]),...spread(m,H-m,step).slice(1,-1).flatMap(y=>[[m,y,3],[W-m,y,1]])];
+ const corners=(m,g)=>[[m,m,0],[W-m,m,90],[W-m,H-m,180],[m,H-m,270]].map(([x,y,r])=>dAt(x,y,1,r,g)).join('');
+ switch(k){
+  case 'frame':return edge(40,30,36,30)+frame(12,'#50707f',3)+frame(20,'#50707f',1.3);
+  case 'stitch':return edge(40,30,36,30)+frame(16,'#d98a7b',3,20,'stroke-dasharray="13 9" stroke-linecap="round"');
+  case 'flowers':return edge(40,30,36,30)+frame(18,'#c4d6bf',1.6)+corners(22,dAt(12,-3,1,95,dLeaf())+dAt(-3,12,1,175,dLeaf())+dAt(42,-3,.9,95,dLeaf('#a9cfa2'))+dAt(-3,42,.9,175,dLeaf('#a9cfa2'))+dAt(0,0,1.3,0,dFlower('#f3a3b8'))+dAt(34,-3,.85,0,dFlower('#f7c3a1'))+dAt(-3,34,.85,0,dFlower('#c3b1ea')));
+  case 'vine':return edge(40,30,36,30)+frame(17,'#7fae7c',2.2,12)+around(17,34).map(([x,y,s],i)=>dAt(x,y,.75,s*90+(i%4<2?50:130),dLeaf(i%3?'#8dbb8a':'#b3d5a4'))).join('');
+  case 'lace':{const n=Math.round(W/20),s=W/n,a=spread(16,H-16,20);let d='';for(let i=0;i<n;i++)d+=`M${s*i} 14a${s/2} ${s/2} 0 0 0 ${s} 0ZM${s*i} ${H-14}a${s/2} ${s/2} 0 0 1 ${s} 0Z`;const h=a[1]-a[0];for(const y of a.slice(0,-1))d+=`M14 ${y}a${h/2} ${h/2} 0 0 1 0 ${h}ZM${W-14} ${y}a${h/2} ${h/2} 0 0 0 0 ${h}Z`;
+   return edge(40,33,36,33)+`<path d="M0 0H${W}V${H}H0ZM15 15V${H-15}H${W-15}V15Z" fill="#f7c9d6"/><path d="${d}" fill="#f7c9d6"/>`+frame(29,'#ee9fb6',2.4,0,'stroke-dasharray="0 6" stroke-linecap="round"')}
+  case 'hearts':return edge(40,32,36,32)+around(18,30).map(([x,y],i)=>dAt(x,y,1,0,i%4===0||i%4===3?dHeart:dStar)).join('');
+  case 'bow':return edge(46,30,36,30)+frame(18,'#efabbd',2.6,16)+dAt(W/2,19,.95,0,dBow);
+  case 'clouds':return edge(46,0,42,0)+spread(36,W-36,104).map((x,i)=>dAt(x,i%2?20:27,i%2?.9:1.1,0,dCloud)+dAt(x,H-(i%2?22:14),i%2?1.1:.9,0,dCloud)).join('')+spread(88,W-88,208).map((x,i)=>dAt(x,i%2?34:12,.7,0,dStar)+dAt(x,H-(i%2?12:30),.7,0,dStar)).join('');
+  case 'cat':return edge(40,30,36,30)+frame(16,'#d8a47f',2.4,14)+dAt(34,33,.8,-20,dPaw)+dAt(W-34,33,.8,20,dPaw)+dAt(34,H-32,.8,10,dPaw)+dAt(W-80,H-15,1.35,0,dCat);
+  case 'checker':{const n=2*Math.round(W/25),s=W/n,p=['','',''],cell=(x,y,h,c)=>{p[c]+=`M${+x.toFixed(2)} ${+y.toFixed(2)}h${s}v${+h.toFixed(2)}h${-s}z`};for(let i=0;i<n;i++)for(const j of [0,1]){cell(i*s,j*s,s,i%2+j);cell(i*s,H-(j+1)*s,s,i%2+j)}
+   for(let y=2*s,j=0;y<H-2*s-.01;y+=s,j++){const h=Math.min(s,H-2*s-y);for(const i of [0,1]){cell(i*s,y,h,i+j%2);cell(W-(i+1)*s,y,h,i+j%2)}}
+   return edge(40,32,36,32)+p.map((d,i)=>`<path d="${d}" fill="${['#e2f0e6','#b5d8c0','#86bd98'][i]}"/>`).join('')+frame(2*s,'#86bd98',1.4)}
+  case 'spiral':return edge(0,0,0,36)+spread(26,H-26,38).map(y=>`<circle cx="22" cy="${y}" r="6.5" fill="#d9d3c6"/><path d="M-2 ${y-5}Q12 ${y-16} 22 ${y-1}" fill="none" stroke="#7c8890" stroke-width="3.4" stroke-linecap="round"/>`).join('');
+  case 'washi':return edge(40,30,36,30)+frame(18,'#d5cdbb',1.4)+dAt(34,27,1,-38,'<rect x="-44" y="-12" width="88" height="24" fill="#f7b7c5"/><g fill="#fff"><circle cx="-32" r="3.4"/><circle cx="-16" r="3.4"/><circle r="3.4"/><circle cx="16" r="3.4"/><circle cx="32" r="3.4"/></g>')+dAt(W-34,27,1,38,'<rect x="-44" y="-12" width="88" height="24" fill="#a9d8cf"/><path d="M-38-12-26 12M-20-12-8 12M-2-12 10 12M16-12 28 12" stroke="#fff" stroke-width="5"/>');
+ }
+ return '';
+}
+const pageDecor=(paper,border,tint,h)=>{let s='';if(isDesign(paper)){for(let y=0;y<h-20;y+=PAGE_TILE)s+=`<g transform="translate(0 ${y})">${pageDesign(paper,!y,y+PAGE_TILE>=h-20)}</g>`}return s+pageBorder(border,800,h,inkTint(tint))};
+// Fills the picture behind a sheet; h is the sheet's height.
+const drawDecor=(svg,{paper,border='none',tint},h)=>{const key=[paper,border,tint,h].join();if(svg.dataset.key===key)return;svg.dataset.key=key;svg.setAttribute('viewBox',`0 0 800 ${h}`);svg.innerHTML=pageDecor(paper,border,tint,h)};
 let writing=null;// the open writing session: {editor,finish,penBelow}
 const inkPref=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 /* The drawing tools: one slim row. What belongs to a tool (its kinds, thickness, smoothing) is in a small window
@@ -2446,7 +2513,7 @@ const INK_UNDO_MAX=200,inkHistory=()=>({undo:[],redo:[],marks:[],mark:''});
 /* The writing tools, and what pens, fingers and the mouse do; shared by handwriting inside typed notes and by page
    notes. view does the drawing: live(stroke), wipe(), add(stroke), redraw(),
    shift(stroke) for how far it was moved, pan(dx,dy), and optionally tap(e) and pinch. */
-function inkPad({bar,el,view,steady,strokes,paper,tint='white',maxH,changed,onPaper,done,history=inkHistory()}){
+function inkPad({bar,el,view,steady,strokes,paper,tint='white',border='',maxH,changed,onPaper,done,history=inkHistory()}){
  const btn=(attr,label,ico)=>`<button type="button" class="ink-btn" ${attr} title="${label}" aria-label="${label}">${tbIco(ico)}</button>`;
  const tools=document.createElement('div');tools.className='ink-bar';
  tools.innerHTML=`<button type="button" class="ink-type" data-ink-done title="Back to typing" aria-label="Back to typing"><b>T</b> <span>Type</span></button><span class="ink-group ink-steps">${btn('data-ink-undo','Undo','M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11')}${btn('data-ink-redo','Redo','m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13')}</span><span class="ink-group ink-tools" role="group" aria-label="Tool">${btn('data-ink-tool="pen"','Pens','M12 2.500l5.5 9-3 7h-5l-3-7zM12 3v8M9 21.500h6')}<button type="button" class="ink-btn" data-ink-tool="fancy" title="Graffiti pens" aria-label="Graffiti pens"><svg class="tb-ico ink-can" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="inkCan" gradientUnits="userSpaceOnUse" x1="5" y1="9" x2="15" y2="22"><stop offset=".08" stop-color="#e5484d"/><stop offset=".26" stop-color="#f58a2b"/><stop offset=".42" stop-color="#efc02e"/><stop offset=".58" stop-color="#4fb548"/><stop offset=".76" stop-color="#2f8fe5"/><stop offset=".94" stop-color="#8a55dc"/></linearGradient></defs><path d="M5 10.5h10V20a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 5 20z" fill="url(#inkCan)" stroke="url(#inkCan)"/><path d="M7 10V7.5h6V10M8.8 7V4.5h2.4V7"/><g stroke-width="2.6"><path stroke="#e5484d" d="M15.5 5h.01"/><path stroke="#efb02e" d="M19 2.8h.01"/><path stroke="#2f8fe5" d="M19 7.2h.01"/><path stroke="#8a55dc" d="M22 5h.01"/></g></svg></button>${btn('data-ink-tool="hl"','Highlighters','M9 14l-3 3v2h4l2-2M9 14l7-9 4 3-7 9zM3 22h12')}${btn('data-ink-tool="erase"','Eraser','M8 20l-5-5L13 5l6 6-9 9zM8 10l6 6M8 20h12')}${btn('data-ink-tool="lasso"','Select: move, copy, color or delete','M7.5 16.500C4.5 15.5 3 13.3 3 10.8 3 7 7 4 12 4s9 3 9 6.8-4 6.7-9 6.700c-.8 0-1.5 0-2.2-.2M7.5 16.500a2 2 0 1 0 2.3.8M8 19.500c0 1-.5 2-1.5 2.5')}${btn('data-ink-tool="shape"','Lines and shapes','M4 4h9v9H4zM15.5 21a5.5 5.5 0 1 0 0-11')}</span><span class="ink-group ink-colors" role="group" aria-label="Color" data-ink-colors></span><span class="ink-group ink-sizes" role="group" aria-label="Thickness" data-ink-sizes></span><span class="ink-group ink-picked" hidden><span></span>${btn('data-ink-copysel','Copy','M9 9h11v11H9zM5 15H4V4h11v1')}${btn('data-ink-delsel','Delete','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</span><span class="ink-group ink-end">${btn('data-ink-open="box"','My pens','M3 9h18v11H3zM7 9V4l1.5-2L10 4v5M14 9V4l1.5-2L17 4v5M9 14h6')}${btn('data-ink-open="more"','More','M5 12h.01M12 12h.01M19 12h.01')}</span><div class="ink-panel" data-panel="tool" hidden></div><div class="ink-panel ink-palette" data-panel="color" hidden></div><div class="ink-panel" data-panel="box" hidden></div><div class="ink-panel" data-panel="paper" hidden></div><div class="ink-panel" data-panel="more" hidden><h4>More</h4><button type="button" class="ink-row" data-ink-open="paper"><i class="ink-sheet"></i>Paper<small></small></button><button type="button" class="ink-row" data-ink-finger title="When off, only the pen writes and a finger scrolls.">Finger writing<i class="ink-switch"></i></button><button type="button" class="ink-row" data-note-preview>${tbIco('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}<span>Preview the note</span></button></div><span class="ink-status" role="status"></span>`;
@@ -2538,9 +2605,17 @@ function inkPad({bar,el,view,steady,strokes,paper,tint='white',maxH,changed,onPa
  };
  // A paper as a small picture; the ones with something at the left are shown smaller, so it can be seen.
  const sheetCss=(k,tint,px)=>{const s=inkPaperCss(k,tint,px,1.8);return `background-color:${s.backgroundColor};background-image:${s.backgroundImage.replace(/"/g,'&quot;')};background-size:${s.backgroundSize}`};
+ // Page notes (they have a border, even if it is 'none') also get page designs and borders, each on its own tab.
+ let paperTab='lines';
+ const small=(w,h,html)=>`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${html}</svg>`;
  const PANEL={
   paper(){
-   return `<h4>Paper</h4><b>Color</b><div class="ink-tints" role="group" aria-label="Paper color">${INK_TINTS.map(([k,n,c])=>`<button type="button" data-ink-tint="${k}" title="${n}" aria-label="${n}" aria-pressed="${k===pad.tint}" style="--c:${c}"></button>`).join('')}</div><b>Style</b><div class="ink-papers">${INK_PAPERS.map(([k,n])=>`<button type="button" data-ink-paper="${k}" aria-pressed="${k===pad.paper}"><i style="${sheetCss(k,pad.tint,k==='cornell'?90:k==='check'||k==='margin'?45:k==='music'?48:36)}"></i>${n}</button>`).join('')}</div>`;
+   const pick=(kind,k,n,on,css,art='')=>`<button type="button" data-ink-${kind}="${k}" aria-pressed="${on}"><i style="${css}">${art}</i>${n}</button>`,plain='background-color:'+inkTint(pad.tint);
+   const tab=border?paperTab:'lines',list={
+    lines:()=>INK_PAPERS.map(([k,n])=>pick('paper',k,n,k===pad.paper,sheetCss(k,pad.tint,k==='cornell'?90:k==='check'||k==='margin'?45:k==='music'?48:36))),
+    designs:()=>INK_DESIGNS.map(([k,n])=>pick('paper',k,n,k===pad.paper,plain,small(800,PAGE_TILE,pageDesign(k)))),
+    borders:()=>INK_BORDERS.map(([k,n])=>pick('border',k,n,k===pad.border,plain,small(200,240,pageBorder(k,200,240,inkTint(pad.tint)))))}[tab]();
+   return `<h4>Paper</h4>${border?`<div class="ink-tabs" role="group" aria-label="Kind of paper">${[['lines','Lines'],['designs','Designs'],['borders','Borders']].map(([k,n])=>`<button type="button" data-ink-tab="${k}" aria-pressed="${k===tab}">${n}</button>`).join('')}</div>`:''}<b>Color</b><div class="ink-tints" role="group" aria-label="Paper color">${INK_TINTS.map(([k,n,c])=>`<button type="button" data-ink-tint="${k}" title="${n}" aria-label="${n}" aria-pressed="${k===pad.tint}" style="--c:${c}"></button>`).join('')}</div><b>${{lines:'Style',designs:'Page design',borders:'Border'}[tab]}</b><div class="ink-papers${tab==='lines'?'':' is-'+tab}">${list.join('')}</div>`;
   },
   tool(){
    const p=pick[tool],art=tool==='pen'||tool==='hl',list=INK_STYLES[tool],style=([k,n])=>`<button type="button" class="${art?'ink-pen':'ink-style'}" data-ink-style="${k}" title="${n}" aria-label="${n}" aria-pressed="${k===p.style}">${art?penArt(k):sample(tool,k)}</button>`;
@@ -2564,8 +2639,8 @@ function inkPad({bar,el,view,steady,strokes,paper,tint='white',maxH,changed,onPa
   if(!lasso)q('[data-ink-sizes]').innerHTML=INK_SIZES[tool].map(([n,w],i)=>`<button type="button" class="ink-btn" data-ink-size="${w}" title="${n}" aria-label="${n}" aria-pressed="${w===p.size}"><i class="${tool==='erase'?'is-ring':''}" style="--d:${[5,9,14][i]}px"></i></button>`).join('');
   q('.ink-picked').hidden=!lasso;q('.ink-picked>span').textContent=picked.size?'':'Circle what you want to select';q('[data-ink-copysel]').hidden=q('[data-ink-delsel]').hidden=!picked.size;
   // The tool's own window is kept ready; the others are filled when they open.
-  const keys={tool:lasso?'':tool+p.color+p.style+p.mix+p.only+p.back+p.scribble+quick[kind()].join(),color:open==='color'||!lasso?tool+p.color+p.mix+quick[kind()].join():'',box:open==='box'?JSON.stringify(box)+boxEdit:'',paper:open==='paper'?pad.paper+pad.tint:''};
-  q('[data-ink-open="paper"] small').textContent=INK_PAPERS.find(x=>x[0]===pad.paper)[1];q('.ink-sheet').style.backgroundColor=inkTint(pad.tint);
+  const keys={tool:lasso?'':tool+p.color+p.style+p.mix+p.only+p.back+p.scribble+quick[kind()].join(),color:open==='color'||!lasso?tool+p.color+p.mix+quick[kind()].join():'',box:open==='box'?JSON.stringify(box)+boxEdit:'',paper:open==='paper'?[pad.paper,pad.tint,pad.border,paperTab].join():''};
+  q('[data-ink-open="paper"] small').textContent=[...INK_PAPERS,...INK_DESIGNS].find(x=>x[0]===pad.paper)[1]+(border&&pad.border!=='none'?' + border':'');q('.ink-sheet').style.backgroundColor=inkTint(pad.tint);
   for(const w of tools.querySelectorAll('.ink-panel')){
    const k=w.dataset.panel;if(keys[k]&&w.dataset.for!==keys[k]){w.dataset.for=keys[k];w.innerHTML=PANEL[k]()}
    w.hidden=k!==open;
@@ -2700,12 +2775,15 @@ function inkPad({bar,el,view,steady,strokes,paper,tint='white',maxH,changed,onPa
    const same=tool===d.inkTool;tool=d.inkTool;if(['pen','fancy','hl'].includes(tool))lastPen=tool;setCopying(false);if(!same)setPicked([]);
    open=tool==='lasso'||(same&&open==='tool')?'':'tool';return repaint();
   }
+  // Opens on the tab of the paper in use.
+  if(d.inkOpen==='paper')paperTab=isDesign(pad.paper)?'designs':'lines';
   if('inkOpen' in d)return show(open===d.inkOpen?'':d.inkOpen);
   if('inkFlag' in d){pick[tool][d.inkFlag]=!pick[tool][d.inkFlag];keepPick();if(d.inkFlag==='scribble'&&pick.erase.scribble)toast('Scribble over your writing with the pen to erase it.',2600);return paint()}
-  if('inkPaper' in d||'inkTint' in d){
+  if('inkTab' in d){paperTab=d.inkTab;paint();q('[data-panel="paper"]').scrollTop=0;return q(`[data-ink-tab="${paperTab}"]`).focus({preventScroll:true})}
+  if('inkPaper' in d||'inkTint' in d||'inkBorder' in d){
    // The window stays open, so papers can be tried one after another.
-   if('inkPaper' in d)pad.paper=d.inkPaper;else pad.tint=d.inkTint;
-   setPicked([]);onPaper();const y=q('[data-panel="paper"]').scrollTop;paint();q('[data-panel="paper"]').scrollTop=y;return q(`[data-ink-${'inkPaper' in d?'paper':'tint'}="${d.inkPaper||d.inkTint}"]`).focus({preventScroll:true});
+   if('inkPaper' in d)pad.paper=d.inkPaper;else if('inkBorder' in d)pad.border=d.inkBorder;else pad.tint=d.inkTint;
+   setPicked([]);onPaper();const y=q('[data-panel="paper"]').scrollTop;paint();q('[data-panel="paper"]').scrollTop=y;return q(`[data-ink-${'inkPaper' in d?'paper':'inkBorder' in d?'border':'tint'}="${d.inkPaper||d.inkBorder||d.inkTint}"]`).focus({preventScroll:true});
   }
   if('inkKeep' in d){
    const p=pick[tool],n={tool,style:p.style,color:p.color,size:p.size,mix:mixed(),smooth:p.smooth},id=x=>[x.tool,x.style,x.color,x.size,!!x.mix].join();
@@ -2734,7 +2812,7 @@ function inkPad({bar,el,view,steady,strokes,paper,tint='white',maxH,changed,onPa
  });
  tools.addEventListener('input',e=>{const k=e.target.matches('[data-ink-range]')?'size':e.target.matches('[data-ink-smooth]')?'smooth':'';if(k){pick[tool][k]=+e.target.value;keepPick();paint()}});
  tools.addEventListener('change',e=>{if(e.target.matches('[data-ink-own]')&&isHex(e.target.value)){useColor(tool==='hl'?pastelColor(e.target.value):e.target.value);paint()}});
- const pad={strokes,paper,tint,lastPen:0,down,cancel,paint,undo:()=>step(undo,redo),redo:()=>step(redo,undo),
+ const pad={strokes,paper,tint,border,lastPen:0,down,cancel,paint,undo:()=>step(undo,redo),redo:()=>step(redo,undo),
   // Escape closes the open window first, then lets go of what is selected.
   escape(){if(open){show('');return true}if(picked.size){setPicked([]);return true}return false},
   remove(){if(!picked.size)return false;deletePicked();return true},
@@ -2943,10 +3021,11 @@ async function setupPage(prefix){
  sheet.append(editor);const hlLayer=layer('is-hl'),penLayer=layer('is-pen'),liveHl=layer('is-hl'),livePen=layer('is-pen');sheet.append(cover);
  if(!editor.childNodes.length)editor.innerHTML='<p><br></p>';
  let strokes=[],locked=!!note.ink,loading=locked,startSoon=false,zoom=1,fit=true;
- const setPaper=(p,c)=>{const d=sheet.dataset;d.paper=inkIn(INK_PAPERS,p);d.tint=inkIn(INK_TINTS,c);Object.assign(sheet.style,inkPaperCss(d.paper,d.tint,PAGE_UNIT))};setPaper(note.paper,note.tint);
+ const decor=svgEl('svg',{class:'page-decor','aria-hidden':'true'});sheet.prepend(decor);
+ const setPaper=(p,c,b)=>{const d=sheet.dataset;d.paper=isDesign(p)?p:inkIn(INK_PAPERS,p);d.tint=inkIn(INK_TINTS,c);d.border=inkIn(INK_BORDERS,b);Object.assign(sheet.style,inkPaperCss(inkLook(d.paper,d.border),d.tint,PAGE_UNIT))};setPaper(note.paper,note.tint,note.border);
  /* Zoom */
  const fitZoom=()=>Math.min(1.25,((viewEl.clientWidth||PAGE_W+6)-6)/PAGE_W);
- const sizeUp=()=>{size.style.width=PAGE_W*zoom+'px';size.style.height=sheet.offsetHeight*zoom+'px'};
+ const sizeUp=()=>{size.style.width=PAGE_W*zoom+'px';size.style.height=sheet.offsetHeight*zoom+'px';drawDecor(decor,sheet.dataset,sheet.offsetHeight)};
  const setZoom=(z,x,y)=>{
   const r=size.getBoundingClientRect(),v=viewEl.getBoundingClientRect();x??=v.left+v.width/2;y??=innerHeight/2;
   const px=(x-r.left)/zoom,py=(y-r.top)/zoom;zoom=Math.min(PAGE_MAX_ZOOM,Math.max(Math.min(fitZoom(),1),z));fit=Math.abs(zoom-fitZoom())<.01;
@@ -2969,7 +3048,9 @@ async function setupPage(prefix){
  const move=(g,s)=>g.setAttribute('transform',`translate(${s.x||0} ${s.y||0})`);
  const room=()=>{
   const low=Math.max(0,...strokes.map(s=>s.box[3]+(s.y||0)))/PAGE_UNIT;
-  sheet.style.minHeight=Math.max(PAGE_MIN_H,Math.ceil(low)+240)+'px';sheet.classList.toggle('is-empty',!strokes.length&&!editor.textContent.trim()&&!editor.querySelector('img,table,li'));sizeUp();
+  // A design is always whole: the page grows by one of it at a time.
+  const last=editor.lastElementChild,text=last?last.offsetTop+last.offsetHeight:0;
+  sheet.style.minHeight=(isDesign(sheet.dataset.paper)?Math.max(1,Math.ceil((Math.max(low,text)+50)/PAGE_TILE))*PAGE_TILE:Math.max(PAGE_MIN_H,Math.ceil(low)+240))+'px';sheet.classList.toggle('is-empty',!strokes.length&&!editor.textContent.trim()&&!editor.querySelector('img,table,li'));sizeUp();
  };
  const group=s=>{const g=svgEl('g',{stroke:s.color});for(const p of s.parts)g.append(svgEl('path',inkAttrs(p)));return g};
  const show=()=>{
@@ -3089,9 +3170,9 @@ async function setupPage(prefix){
    }};
   const changed=()=>{strokes=pad.strokes;show();keeper().soon();if(!sheet.isConnected){stop();settle()}};
   history.mark=textNow();
-  const pad=inkPad({bar,history,el:cover,view,steady:inkSteady(editor,scroller),strokes,paper:sheet.dataset.paper,tint:sheet.dataset.tint,maxH:PAGE_MAX_INK,changed,
+  const pad=inkPad({bar,history,el:cover,view,steady:inkSteady(editor,scroller),strokes,paper:sheet.dataset.paper,tint:sheet.dataset.tint,border:sheet.dataset.border,maxH:PAGE_MAX_INK,changed,
    // Some papers move the typed text aside; the ink on it goes along.
-   onPaper(){look();setPaper(pad.paper,pad.tint);follow();pad.strokes=strokes;note.paper=pad.paper;pad.tint==='white'?delete note.tint:note.tint=pad.tint;saveNote()},done:t=>finish(t)});
+   onPaper(){look();setPaper(pad.paper,pad.tint,pad.border);follow();pad.strokes=strokes;note.paper=pad.paper;pad.tint==='white'?delete note.tint:note.tint=pad.tint;pad.border==='none'?delete note.border:note.border=pad.border;saveNote()},done:t=>finish(t)});
   const stop=()=>{off();status=()=>{};sheet.classList.remove('is-writing');pad.hide();writing=null};
   const finish=(type=false)=>{
    pad.endStroke();strokes=pad.strokes;stop();settle();look();
