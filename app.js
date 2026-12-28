@@ -1983,7 +1983,8 @@ function renderSettings(){
  // A color of the user's own is marked in the group it belongs to: soft ones under Pastel, the rest under Vivid.
  const soft=isLightColor(accent);
  const own=(id,label,on,start)=>`<label class="tone tone-own ${on?'active':''} ${on&&soft?'is-pastel':''}" style="--c:${on?accent:start}"><i aria-hidden="true"></i><span>Your own</span><input type="color" id="${id}" value="${on?accent:start}" aria-label="${label}"></label>`;
- root.innerHTML=`<div class="settings-grid"><div class="card settings-card"><h2>Appearance</h2><p>Choose a comfortable look for long study sessions.</p><div class="seg" role="group" aria-label="Appearance">${modeBtn('light','☀ Light')}${modeBtn('dark','☾ Dark')}${modeBtn('system','◐ System')}</div></div><div class="card settings-card"><h2>Backup</h2><p>Download your planner, with its pictures and handwriting, or restore it on another device.</p><button class="primary" data-backup>Download backup</button><label class="ghost" style="display:inline-block;margin-left:6px">Restore<input id="restoreFile" type="file" accept="application/json" hidden></label></div><div class="card settings-card settings-colors"><div class="colors-head"><div><h2>Colors</h2><p>Pick the color used for the sidebar, buttons and highlights across the app.</p></div><span class="colors-now"><i style="background:${accent}" aria-hidden="true"></i>Using <b>${current?current[0]:'Your own color'}</b></span></div>${group('vividLabel','Vivid',VIVID_THEMES,own('accentColor','Your own color',!current&&!soft,'#1c6b6f'))}${group('pastelLabel','Pastel',PASTEL_THEMES,own('accentPastel','Your own pastel color',!current&&soft,'#c9d6f5'))}</div></div>`;
+ root.innerHTML=`<div class="settings-grid"><div class="card settings-card"><h2>Appearance</h2><p>Choose a comfortable look for long study sessions.</p><div class="seg" role="group" aria-label="Appearance">${modeBtn('light','☀ Light')}${modeBtn('dark','☾ Dark')}${modeBtn('system','◐ System')}</div></div><div class="card settings-card"><h2>Backup</h2><p>Download your planner, with its pictures and handwriting, or restore it on another device.</p><div class="backup-actions"><button class="primary" data-backup>Download backup</button><label class="ghost">Restore<input id="restoreFile" type="file" accept="application/json" hidden></label><button type="button" class="ghost" id="undoRestore" hidden>Undo last restore</button></div></div><div class="card settings-card settings-colors"><div class="colors-head"><div><h2>Colors</h2><p>Pick the color used for the sidebar, buttons and highlights across the app.</p></div><span class="colors-now"><i style="background:${accent}" aria-hidden="true"></i>Using <b>${current?current[0]:'Your own color'}</b></span></div>${group('vividLabel','Vivid',VIVID_THEMES,own('accentColor','Your own color',!current&&!soft,'#1c6b6f'))}${group('pastelLabel','Pastel',PASTEL_THEMES,own('accentPastel','Your own pastel color',!current&&soft,'#c9d6f5'))}</div></div>`;
+ showUndoRestore();
 }
 // Notes only hold the ids of their pictures and handwriting; a backup carries the pictures themselves as well.
 function pictureIds(root){
@@ -1994,33 +1995,74 @@ function pictureIds(root){
  })(root);
  return [...ids];
 }
+// Loads pictures by id from this device or the account, a few at a time; returns the ones found.
+async function loadPictures(ids){
+ const found={};let next=0;
+ await Promise.all(Array.from({length:6},async()=>{while(next<ids.length){const id=ids[next++],src=await loadImageSrc(id).catch(()=>null);if(src)found[id]=src}}));
+ return found;
+}
 async function downloadBackup(){
  const btn=$('[data-backup]'),label=btn?.textContent;if(btn?.disabled)return;
  if(btn){btn.disabled=true;btn.textContent='Preparing…'}
  try{
-  const data={calendar:state.calendar,tasks:state.tasks,notes:state.notes,study:state.study,settings:state.settings},ids=pictureIds(data),pictures={};
-  let next=0;const worker=async()=>{while(next<ids.length){const id=ids[next++],src=await loadImageSrc(id).catch(()=>null);if(src)pictures[id]=src}};
-  await Promise.all(Array.from({length:6},worker));
+  const data={calendar:state.calendar,tasks:state.tasks,notes:state.notes,study:state.study,settings:state.settings},ids=pictureIds(data),pictures=await loadPictures(ids);
   const missing=ids.length-Object.keys(pictures).length;
-  const url=URL.createObjectURL(new Blob([JSON.stringify({...data,pictures},null,2)],{type:'application/json'})),a=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([JSON.stringify({...data,pictures,savedOn:new Date().toISOString()},null,2)],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download='school-planner-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
   if(missing)toast(`Backup downloaded without ${missing} picture${missing>1?'s':''} that couldn’t be loaded. Go online and try again to include ${missing>1?'them':'it'}.`,7000);
   else toast('Backup downloaded');
  }catch(err){console.error('Backup failed:',err);toast('The backup could not be made. Please try again.',5000)}
  finally{if(btn){btn.disabled=false;btn.textContent=label}}
 }
+const PLANNER_PARTS=['calendar','tasks','notes','study','settings'];
+// The planner as it was before the last restore, kept on this device so a restore can be undone.
+const undoRestoreKey=()=>'before-restore:'+localKey();
+const plannerCounts=x=>{
+ const notes=(x.notes?.general||[]).length+Object.values(x.notes?.subjects||{}).reduce((n,s)=>n+(s?.notes||[]).length,0),tasks=(x.tasks?.tasks||[]).length,events=(x.calendar?.events||[]).length;
+ return [[notes,'note'],[tasks,'task'],[events,'event']].map(([n,w])=>n+' '+w+(n===1?'':'s')).join(', ');
+};
 async function restoreBackup(file){
  let x;try{x=JSON.parse(await file.text())}catch{}
- const keys=['calendar','tasks','notes','study','settings'],isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
- if(!isObj(x)||!keys.some(k=>isObj(x[k]))||keys.some(k=>k in x&&!isObj(x[k])))return toast('That backup file is not valid.');
- // Only pictures the restored notes use; uploaded afterwards like any picture made on this device.
- const used=new Set(pictureIds(x)),pictures=Object.entries(isObj(x.pictures)?x.pictures:{}).filter(([id,src])=>used.has(id)&&typeof src==='string'&&/^data:image\//.test(src));
+ const isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+ if(!isObj(x)||!PLANNER_PARTS.some(k=>isObj(x[k]))||PLANNER_PARTS.some(k=>k in x&&!isObj(x[k])))return toast('That backup file is not valid.');
+ // Only pictures the backed-up notes use. Older files have none: look for those on this device and in the account.
+ const user=cloudUser?.uid,ids=pictureIds(x),inFile=isObj(x.pictures)?x.pictures:{},pictures={};
+ for(const id of ids)if(typeof inFile[id]==='string'&&/^data:image\//.test(inFile[id]))pictures[id]=inFile[id];
+ const others=ids.filter(id=>!pictures[id]);
+ if(others.length)toast('Looking for the pictures in this backup…',15000);
+ Object.assign(pictures,await loadPictures(others));
+ const lost=ids.length-Object.keys(pictures).length;
+ if(others.length)toast('Backup checked');
+ if(state.view!=='settings'||cloudUser?.uid!==user)return;
+ const when=x.savedOn&&!isNaN(new Date(x.savedOn))?new Date(x.savedOn).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'';
+ const pics=!ids.length?'':lost?`<p class="restore-warn">Pictures and drawings that can’t be found: <b>${lost} of ${ids.length}</b>. ${navigator.onLine?'They aren’t in this file, on this device or in your account.':'You are offline: connect and try again to look in your account.'}</p>`:`<p>Pictures and drawings: all found (${ids.length}).</p>`;
+ openModal('Restore this backup?',`<div class="restore-info"><dl><dt>In the backup${when?'<br><small>'+esc(when)+'</small>':''}</dt><dd>${plannerCounts(x)}</dd><dt>In your planner now</dt><dd>${plannerCounts(state)}</dd></dl>${pics}<p>The backup <b>replaces</b> everything in your planner. You can undo this afterwards in Settings, on this device.</p></div>`,'<button type="button" class="ghost" data-close>Cancel</button><button type="button" class="primary" id="confirmRestore">Replace my planner</button>');
+ $('#confirmRestore').onclick=e=>{e.currentTarget.disabled=true;replacePlanner(x,pictures,'Backup restored')};
+ $('#confirmRestore').focus();
+}
+// Keeps the current planner first, so nothing is lost, then swaps the other one in.
+async function replacePlanner(x,pictures,done){
+ const now=JSON.stringify(Object.fromEntries(PLANNER_PARTS.map(k=>[k,state[k]])));
+ try{await putFileBlob(undoRestoreKey(),now,'','planner')}
+ catch(err){console.error('Could not keep the current planner:',err);$('#modalRoot').innerHTML='';return toast('Nothing was changed: this device has no room to keep your current planner. Free up some space and try again.',7000)}
  let unsaved=0;
- for(const [id,src] of pictures){imgCache.set(id,src);setPending(id,true);await putFileBlob(IMG_PREFIX+id,src,'','image').catch(()=>{unsaved++})}
- for(const k of keys)if(x[k])state[k]=x[k];
- syncSubjects();applyAccentColor(state.settings.accent);save();render();
+ for(const [id,src] of Object.entries(pictures)){imgCache.set(id,src);setPending(id,true);await putFileBlob(IMG_PREFIX+id,src,'','image').catch(()=>{unsaved++})}
+ for(const k of PLANNER_PARTS)if(x[k])state[k]=x[k];
+ $('#modalRoot').innerHTML='';
+ syncSubjects();applyTheme(state.settings.theme||'light');applyAccentColor(state.settings.accent);save();render();
  if(cloudLoaded)flushPendingImages();
- toast(unsaved?`Backup restored, but this device had no room for ${unsaved} picture${unsaved>1?'s':''}.`:'Backup restored',unsaved?7000:1800);
+ toast(unsaved?`${done}, but this device had no room for ${unsaved} picture${unsaved>1?'s':''}.`:done,unsaved?7000:2500);
+}
+// Settings shows "Undo last restore" while there is a planner to go back to.
+async function showUndoRestore(){
+ const rec=await getFileBlob(undoRestoreKey()).catch(()=>null),btn=$('#undoRestore');if(!btn||!rec?.blob)return;
+ btn.hidden=false;
+ btn.onclick=()=>{
+  let x;try{x=JSON.parse(rec.blob)}catch{return toast('The earlier planner could not be read.')}
+  openModal('Undo the last restore?',`<div class="restore-info"><dl><dt>Before the restore</dt><dd>${plannerCounts(x)}</dd><dt>In your planner now</dt><dd>${plannerCounts(state)}</dd></dl><p>Your planner goes back to how it was before the restore. If you change your mind, use the same button again.</p></div>`,'<button type="button" class="ghost" data-close>Cancel</button><button type="button" class="primary" id="confirmRestore">Go back</button>');
+  $('#confirmRestore').onclick=e=>{e.currentTarget.disabled=true;replacePlanner(x,{},'Your earlier planner is back')};
+  $('#confirmRestore').focus();
+ };
 }
 function applyTheme(t){if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.body.classList.toggle('dark',t==='dark');state.settings.theme=state.settings.theme==='system'?'system':state.settings.theme;}
 function closeMobile(){$('#sidebar').classList.remove('mobile-open');$('#scrim').classList.remove('show')}
@@ -2396,7 +2438,7 @@ async function setupPage(prefix){
  const box=document.createElement('div');box.className='page-box';
  box.innerHTML='<div class="page-zoom" role="group" aria-label="Zoom"><button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button><button type="button" data-zoom="fit" title="Fit the page"></button><button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button></div><div class="page-view"><div class="page-size"><div class="page-sheet"></div></div></div>';
  editor.before(box);
- const viewEl=box.querySelector('.page-view'),size=box.querySelector('.page-size'),sheet=box.querySelector('.page-sheet'),cover=document.createElement('div');cover.className='page-cover';
+ const viewEl=box.querySelector('.page-view'),size=box.querySelector('.page-size'),sheet=box.querySelector('.page-sheet');let cover=document.createElement('div');cover.className='page-cover';
  // Highlights are a layer of their own, so words stay readable through them.
  const layer=cls=>{const s=svgEl('svg',{class:'page-ink '+cls,'aria-hidden':'true'}),g=svgEl('g',{transform:`scale(${1/PAGE_UNIT})`});s.append(g);sheet.append(s);return g};
  sheet.append(editor);const hlLayer=layer('is-hl'),penLayer=layer('is-pen'),liveHl=layer('is-hl'),livePen=layer('is-pen');sheet.append(cover);
@@ -2507,6 +2549,8 @@ async function setupPage(prefix){
   if(locked){toast('This page’s handwriting isn’t on this device yet. Go online and open the note again before writing.',5000);return false}
   if(writing)writing.finish();
   settle();
+  // A fresh cover each time: the one before still has the listeners of the last writing session.
+  const fresh=cover.cloneNode();cover.replaceWith(fresh);cover=fresh;
   const view={pinch:true,shift:s=>[s.x||0,s.y||0],
    live(s){const l=s.hl?liveHl:livePen;l.replaceChildren(group(s))},
    wipe(){liveHl.replaceChildren();livePen.replaceChildren()},

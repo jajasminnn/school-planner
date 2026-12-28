@@ -653,6 +653,9 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .page-sheet.is-writing .page-cover{display:block}
 .page-sheet.is-writing{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent),0 6px 22px rgba(25,45,55,.12)}
 .editor-toolbar button.tb-draw{background:var(--accent-soft);color:var(--accent-text,var(--accent));font-weight:700}
+.backup-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.backup-actions [hidden]{display:none}
+.restore-info dl{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:0 0 14px}.restore-info dt{color:var(--muted)}.restore-info dd{margin:0;font-weight:650}.restore-info p{margin:0 0 10px;line-height:1.5}
+.restore-warn{padding:10px 14px;border-radius:10px;background:color-mix(in srgb,#eab02e 18%,var(--panel))}
 .note-kinds{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .note-kind{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:20px;border:1px solid var(--line);text-align:left;color:var(--ink);cursor:pointer}
 .note-kind:hover,.note-kind:focus-visible{border-color:var(--accent);outline:0;box-shadow:0 0 0 1px var(--accent)}
