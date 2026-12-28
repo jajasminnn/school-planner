@@ -677,6 +677,7 @@ body:has(.ink-panel:not([hidden])) .note-jump{display:none}
 .ink-bar .ink-mix,.ink-bar .ink-mix:hover{background:conic-gradient(#f28bab 0 60deg,#f6ab6b 0 120deg,#efc93f 0 180deg,#86cb8c 0 240deg,#74bbeb 0 300deg,#b097e6 0) content-box}
 .ink-bar .is-erase .ink-style{width:54px;padding:2px;color:var(--ink)}
 .ink-tip{position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:50%;border:1.5px solid #3b4650;background:rgba(255,255,255,.45);box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.editor-toolbar button.tb-draw,.editor-toolbar button.tb-draw:hover{color:#1f2933;background:linear-gradient(90deg,#ffa3a3,#ffc583 20%,#ffe66b 40%,#a3e898 60%,#92cfff 80%,#d2adff)}.editor-toolbar button.tb-draw:hover{filter:brightness(1.05) saturate(1.15)}
 .is-copying{cursor:copy!important}
 .is-preview .editor-toolbar{display:none}
 .modal .preview-bar{top:0!important}@media(max-width:760px){.preview-bar{top:80px!important}}
