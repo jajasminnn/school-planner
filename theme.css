@@ -555,20 +555,6 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .colors-now b{color:var(--ink);font-weight:650}
 .colors-now i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
 .settings-sub{font-size:14px;font-weight:650;margin:22px 0 10px}
-.own-color{display:inline-flex;align-items:center;gap:11px;padding:8px 14px 8px 8px;border:1px solid var(--line-strong);border-radius:10px;font-size:13px;font-weight:600;cursor:pointer}
-.own-color:hover{border-color:var(--accent-text)}
-.own-color.active{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-.own-color:focus-within{outline:2px solid var(--accent-text);outline-offset:2px}
-.theme-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-.theme-chip{--tc:var(--accent);--side:color-mix(in srgb,var(--tc) 58%,#07262b);--page:#f6f2e8;padding:0 0 9px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel);color:var(--ink);font-size:13px;font-weight:600;overflow:hidden;transition:border-color .15s var(--ease)}
-.theme-chip.is-pastel{--side:var(--tc);--page:color-mix(in srgb,var(--tc) 13%,#fbf8f2)}
-.theme-chip:hover{border-color:var(--accent-text)}
-.theme-chip.active{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-.theme-chip:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
-.theme-chip-art{position:relative;display:block;height:54px;margin-bottom:8px;background:linear-gradient(90deg,var(--side) 0 32%,transparent 32%),var(--page)}
-.theme-chip-art::before{content:"";position:absolute;left:8%;top:14px;width:24%;height:10px;border-radius:4px 0 0 4px;background:var(--page)}
-.theme-chip-art::after{content:"";position:absolute;right:10%;bottom:10px;width:34%;height:11px;border-radius:4px;background:var(--tc)}
-@media(max-width:480px){.theme-chips{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.theme-chip{font-size:12.5px}.theme-chip-art{height:44px}}
 
 /* Tasks: a link icon right after the title when a task has a web address */
 .tk-link-slot{display:contents}
@@ -582,3 +568,33 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 @media(max-width:760px){.tk-link{width:36px;height:34px}}
 /* Finished tasks are faded, but not their ⋮ cell: the fade made its menu see-through and let the next finished row cover it */
 .tk-table .row-done td.tk-act-col{opacity:1}
+
+/* Event window: round color choices, with a preview of the event */
+.ev-color-head{display:flex;align-items:baseline;justify-content:space-between}
+.ev-color-head span{font-size:13px;color:var(--muted)}
+.ev-colors{display:flex;flex-wrap:wrap;gap:9px;padding:4px}
+.ev-dot{position:relative;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;transition:transform .12s var(--ease)}
+.ev-dot:hover{transform:scale(1.1)}
+.ev-dot.active{box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--c)}
+.ev-dot.active::after{content:"";position:absolute;left:10px;top:6px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));pointer-events:none}
+.ev-dot:focus-visible,.ev-dot-custom:focus-within{outline:2px solid var(--ink);outline-offset:6px}
+.modal label.ev-dot-custom{display:block;margin:0;overflow:hidden;background:conic-gradient(#f0625d,#eab02e,#2fae78,#36a3e0,#7560ea,#ea5c9f,#f0625d)}
+.modal label.ev-dot-custom.active{background:var(--c)}
+.ev-dot-custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.ev-preview{margin-top:12px;padding:9px 12px;border-left:4px solid;border-radius:8px;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:560px){.ev-colors{display:grid;grid-template-columns:repeat(7,28px);justify-content:space-between;gap:12px 0}}
+
+/* Settings > Colors: round choices with their names, matching the event window */
+.tones{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:16px 6px}
+.tone{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;margin:0;padding:6px 2px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer}
+.tone i{position:relative;width:40px;height:40px;border-radius:50%;background:var(--c);transition:transform .12s var(--ease)}
+.tone:hover{color:var(--ink)}.tone:hover i{transform:scale(1.08)}
+.tone.active{color:var(--ink)}
+.tone.active i{box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--c)}
+.tone.active i::after{content:"";position:absolute;left:15px;top:10px;width:8px;height:15px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.tone.is-pastel.active i::after{border-color:#17212b}
+.tone:focus-visible,.tone-own:focus-within{outline:2px solid var(--accent-text);outline-offset:2px}
+.tone-own:not(.active) i{background:conic-gradient(#f0625d,#eab02e,#2fae78,#36a3e0,#7560ea,#ea5c9f,#f0625d)}
+.tone-own input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+@media(max-width:480px){.tones{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tone-own:not(.active):has(#accentPastel) i{background:conic-gradient(#f3bfcb,#f3dd98,#cfe0ab,#afdfcb,#b3d7ee,#d8c4ec,#f3bfcb)}
