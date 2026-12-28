@@ -341,7 +341,7 @@ function closeToolbarMenus(){document.querySelectorAll('.tb-menu:not([hidden])')
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.tb-menu:not([hidden])')){e.stopPropagation();closeToolbarMenus()}},true);
 // Enter in the table's Rows/Columns boxes inserts the table.
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest?.('.tbl-custom input')){e.preventDefault();e.target.closest('.tbl-custom').querySelector('button').click()}});
-const pdfButtonHtml=prefix=>`<button type="button" class="lesson-action lesson-pdf" data-note-pdf="${prefix}" title="Save as PDF" aria-label="Save as PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>PDF</button>`;
+const pdfButtonHtml=prefix=>`<button type="button" class="lesson-action lesson-pdf lesson-preview" data-note-preview title="See the note without tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg><span>Preview</span></button><button type="button" class="lesson-action lesson-pdf" data-note-pdf="${prefix}" title="Save as PDF" aria-label="Save as PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>PDF</button>`;
 // Save as PDF: print only this note (title, subject, date, text and pictures) from a hidden frame. The print
 // dialog's "Save as PDF" destination makes the file; the frame's title becomes the suggested file name.
 const PRINT_CSS=()=>`@page{margin:18mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:12pt/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#17212b}h1{font-size:22pt;line-height:1.2;margin:0 0 4pt}.meta{color:#6c7785;font-size:10pt;margin:0 0 16pt;padding-bottom:10pt;border-bottom:1px solid #e4e9ed}h2{font-size:15pt;margin:14pt 0 4pt}h3{font-size:13pt;margin:12pt 0 4pt}p{margin:0 0 8pt}ul,ol{margin:0 0 8pt;padding-left:18pt}blockquote{margin:8pt 0;padding:6pt 12pt;border-left:3px solid ${userAccent()};background:${tintColor(userAccent(),.08)};color:#4a5560}a{color:${isLightColor(userAccent())?'#33505c':userAccent()}}img{max-width:100%;max-height:230mm;border-radius:6px;margin:4pt 0;break-inside:avoid}h1,h2,h3{break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6pt 0 10pt;break-inside:auto}tr{break-inside:avoid}td,th{border:1px solid #cfd7dd;padding:5pt 7pt;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f8}`;
@@ -2106,25 +2106,39 @@ function openImageViewer(src,alt,returnFocus){
  v.addEventListener('click',e=>{if(e.target!==img)close()});
  document.body.appendChild(v);v.querySelector('.image-viewer-close').focus();
 }
-document.addEventListener('click',e=>{const img=e.target.closest('.note-editor img');if(!img||!img.src)return;if(img.dataset.drawing&&!pageOf(img)&&startWriting(img.closest('.note-editor'),img))return;openImageViewer(img.src,img.alt,img.closest('.note-editor'))});
+document.addEventListener('click',e=>{const img=e.target.closest('.note-editor img');if(!img||!img.src)return;if(img.dataset.drawing&&!pageOf(img)&&!img.closest('.is-preview')&&startWriting(img.closest('.note-editor'),img))return;openImageViewer(img.src,img.alt,img.closest('.note-editor'))});
 /* ---- Handwriting in notes (✎ Write) ----
  Handwriting is an SVG picture kept like any other picture in a note (adoptImage), marked with data-drawing. The
  SVG is also the editable copy: each pen stroke is one <g>, so touching it reads the strokes back.
  The page is INK_W units wide on every screen; coordinates are whole numbers to keep the file small. */
-const INK_W=10000,INK_H=5000,INK_ROOM=3000,INK_MAX_H=42000,INK_ERASER=90;
+const INK_W=10000,INK_H=5000,INK_ROOM=3000,INK_MAX_H=42000;
 const INK_COLORS=[['Black','#1f2933'],['Blue','#2f62d9'],['Red','#d0453a'],['Green','#1d7c50'],['Purple','#8b42c4'],['Orange','#e07b1f']];
-const INK_SIZES={pen:[['Fine',24],['Medium',42],['Thick',80]],hl:[['Fine',180],['Medium',280],['Thick',420]]};
+// Three sizes on the bar for each tool, then the slider's range.
+const INK_SIZES={pen:[['Fine',24],['Medium',42],['Thick',80]],hl:[['Fine',180],['Medium',280],['Thick',420]],fancy:[['Fine',40],['Medium',70],['Thick',120]],shape:[['Fine',24],['Medium',42],['Thick',80]],erase:[['Small',45],['Medium',90],['Large',240]]};
+const INK_RANGE={pen:[12,200],hl:[100,700],fancy:[24,260],shape:[12,200],erase:[25,500]};
+const INK_STYLES={
+ pen:[['pen','Pen'],['brush','Brush']],
+ fancy:[['hearts','Hearts'],['stars','Stars'],['flowers','Flowers'],['paws','Paw prints'],['bears','Bears'],['bows','Bows'],['cherries','Cherries'],['clouds','Clouds'],['bubbles','Bubbles'],['leaves','Leaves'],['rainbow','Rainbow'],['sunset','Sunset'],['ocean','Ocean'],['neon','Neon'],['glitter','Glitter'],['spray','Spray'],['dots','Dots'],['dashes','Dashes']],
+ shape:[['line','Straight line'],['arrow','Arrow'],['box','Rectangle'],['oval','Circle']],
+ erase:[['whole','Erase the whole line'],['part','Erase only what you touch']]};
+const INK_GRADIENTS={
+ rainbow:['#e5484d','#f0762b','#f2b01e','#8cc63f','#2fae66','#1fb5b0','#2f8fe5','#5a63e6','#9a4fdb','#e0559f'],
+ sunset:['#f9b233','#f58a3c','#ef6350','#e0457b','#a945a8','#6b4bc0'],
+ ocean:['#7ad3c4','#3fbfc4','#2a9fd8','#2f73d9','#3b4fb8','#2a8fb0']};
+const INK_PALETTES={
+ pen:[['Classic',['#1f2933','#2f62d9','#d0453a','#1d7c50','#8b42c4','#e07b1f','#0f8a8a','#8a5a2b']],['Vivid',['#e5484d','#f0762b','#eab020','#5cb338','#14a39a','#2f8fe5','#6d5ce7','#e0559f']],['Pastel',['#f2a7a7','#f6c391','#ecd57a','#b5d79a','#93d3c4','#9cc8ee','#bdb2f0','#efb0d2']],['Muted',['#8c4a4a','#a8744a','#97873f','#5d7a52','#477a78','#4a6a8c','#6a5a8c','#8c5a78']],['Gray',['#000000','#3b4650','#5f6c79','#8a96a1','#b4bdc5','#d5dbe0']]],
+ hl:[['Soft',['#fff3a3','#d4f5d0','#d6ebff','#ffd9e8','#ffe2c4','#e9dcff','#cdf3ee','#e8ebee']],['Bright',['#fff04d','#b8f56b','#8fe3ff','#ffa8d2','#ffc266','#d0b0ff','#7ff0d0','#ffb3a7']]]};
 const INK_PAPERS=[['blank','Blank'],['lined','Lined'],['grid','Grid'],['dots','Dotted']];
 const INK_PEN_KEY='jasync-pen-only',INK_PAPER_KEY='jasync-ink-paper';
-// Points [x,y,width] to smooth curves. Neighbouring pieces of the same width share one path.
+// Points [x,y,width,color] to smooth curves. Neighbouring pieces of the same width and color share one path.
 function inkParts(pts){
  const parts=[],r=Math.round;
- if(pts.length<2){const [x,y,w]=pts[0];parts.push({w:r(w),d:`M${r(x)} ${r(y)}h1`})}
+ if(pts.length<2){const [x,y,w,c]=pts[0];parts.push({w:r(w),...(c?{c}:{}),d:`M${r(x)} ${r(y)}h1`})}
  else{
   let cx=r(pts[0][0]),cy=r(pts[0][1]),cur=null;
   for(let i=1;i<pts.length;i++){
-   const [x,y,w]=pts[i],last=i===pts.length-1,ex=r(last?x:(x+pts[i+1][0])/2),ey=r(last?y:(y+pts[i+1][1])/2);
-   if(!cur||cur.w!==r(w)){cur={w:r(w),d:`M${cx} ${cy}`};parts.push(cur)}
+   const [x,y,w,c]=pts[i],last=i===pts.length-1,ex=r(last?x:(x+pts[i+1][0])/2),ey=r(last?y:(y+pts[i+1][1])/2);
+   if(!cur||cur.w!==r(w)||cur.c!==c){cur={w:r(w),...(c?{c}:{}),d:`M${cx} ${cy}`};parts.push(cur)}
    cur.d+=last?`l${ex-cx} ${ey-cy}`:`q${r(x)-cx} ${r(y)-cy} ${ex-cx} ${ey-cy}`;
    cx=ex;cy=ey;
   }
@@ -2144,11 +2158,167 @@ function inkStroke(color,hl,parts){
  }
  return {color,hl,parts,box:[x0,y0,x1,y1]};
 }
+const INK_STAMPS=['hearts','stars','flowers','paws','bears','bows','cherries','clouds','bubbles','leaves'];
+/* The cute pens leave a row of little pictures along the line, evenly spaced; a tap leaves one. Sizes below are in
+   parts of R, half a picture's width. Each part is drawn in order z; pieces with a fill (f) always have a color. */
+const INK_MIX=['#f28bab','#f6ab6b','#efc93f','#86cb8c','#74bbeb','#b097e6'];
+const inkShade=(hex,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
+function inkStamps(style,pts,S,color,mix){
+ const R=S*1.75,r=Math.round,parts=new Map(),spots=[],gap=R*(style==='leaves'?1.25:2.5);
+ const rnd=i=>{const v=Math.sin(i*91.7+pts[0][0]*.13+pts[0][1]*.29)*24634.6345;return v-Math.floor(v)};
+ let run=0,next=gap,dir=0;const p0=pts[0],p1=pts[Math.min(3,pts.length-1)];if(p1!==p0)dir=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]);
+ spots.push([p0[0],p0[1],dir]);
+ for(let i=1;i<pts.length;i++){const [ax,ay]=pts[i-1],[bx,by]=pts[i],len=Math.hypot(bx-ax,by-ay);for(;next<=run+len&&spots.length<400;next+=gap){const f=(next-run)/len;spots.push([ax+(bx-ax)*f,ay+(by-ay)*f,Math.atan2(by-ay,bx-ax)])}run+=len}
+ const add=(z,w,c,d,f)=>{const k=[z,w,c,f?1:0].join(),p=parts.get(k);if(p)p.d+=d;else parts.set(k,{z,w:Math.max(3,r(w*R)),c,...(f?{f:1}:{}),d})};
+ spots.forEach(([x,y,way],n)=>{
+  const c=mix?INK_MIX[n%INK_MIX.length]:color,tilt=style==='leaves'?way:(rnd(n)-.5)*(['bears','clouds','bubbles'].includes(style)?.25:.6),cs=Math.cos(tilt),sn=Math.sin(tilt),dark='#4a3b36';
+  const at=(a,b)=>[r(x+(a*cs-b*sn)*R),r(y+(a*sn+b*cs)*R)],dot=(z,w,col,...l)=>add(z,w,col,l.map(([a,b])=>`M${at(a,b).join(' ')}h1`).join(''));
+  // [x,y] goes straight there, [cx,cy,x,y] in a curve.
+  const path=l=>{let [px,py]=at(...l[0]),d=`M${px} ${py}`;for(const q of l.slice(1)){const [ex,ey]=at(...q.slice(-2));if(q.length===4){const [cx,cy]=at(q[0],q[1]);d+=`q${cx-px} ${cy-py} ${ex-px} ${ey-py}`}else d+=`l${ex-px} ${ey-py}`;px=ex;py=ey}return d};
+  if(style==='hearts')add(0,.14,c,path([[0,-.38],[-.2,-.88,-.62,-.72],[-1.02,-.5,-.82,0],[-.6,.42,0,.86],[.6,.42,.82,0],[1.02,-.5,.62,-.72],[.2,-.88,0,-.38]]),1);
+  else if(style==='stars')add(0,.24,c,path(Array.from({length:11},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,q=i%2?.42:.86;return [q*Math.cos(a),q*Math.sin(a)]})),1);
+  else if(style==='flowers'){dot(0,.82,c,...Array.from({length:5},(_,i)=>[.52*Math.sin(i*1.2566),-.52*Math.cos(i*1.2566)]));dot(1,.56,c==='#efc93f'||c==='#eab020'?'#f58a3c':'#f7cf47',[0,0])}
+  else if(style==='paws'){dot(0,.95,c,[-.12,.36],[.12,.36]);dot(0,.44,c,[-.76,-.08],[-.29,-.56],[.29,-.56],[.76,-.08])}
+  else if(style==='bears'){dot(0,.66,c,[-.62,-.58],[.62,-.58]);dot(1,.3,inkShade(c,.8),[-.62,-.58],[.62,-.58]);dot(2,1.6,c,[-.12,.1],[.12,.1]);dot(3,.62,'#fff4ea',[-.06,.38],[.06,.38]);dot(4,.17,dark,[-.4,.02],[.4,.02]);dot(4,.22,dark,[0,.26])}
+  else if(style==='bubbles'){const q=.45+.45*rnd(n+7),oy=(rnd(n+3)-.5)*.9,t=.4142*q,k=.7071*q,ring=[[q,oy],[q,oy+t,k,oy+k],[t,oy+q,0,oy+q],[-t,oy+q,-k,oy+k],[-q,oy+t,-q,oy],[-q,oy-t,-k,oy-k],[-t,oy-q,0,oy-q],[t,oy-q,k,oy-k],[q,oy-t,q,oy]];add(0,.12,c,path(ring));add(0,.12,c,path([[-.6*q,oy-.1*q],[-.55*q,oy-.5*q,-.15*q,oy-.6*q]]))}
+  else if(style==='clouds'){dot(0,.8,c,[-.62,.2],[.62,.2]);dot(0,1.15,c,[-.1,-.08]);dot(0,.8,c,[.38,-.08]);add(0,.62,c,path([[-.6,.3],[.6,.3]]));dot(1,.15,dark,[-.26,.08],[.26,.08]);add(1,.09,dark,path([[-.1,.2],[0,.32,.1,.2]]))}
+  else if(style==='cherries'){add(0,.12,'#5d9b4c',path([[-.42,.35],[-.3,-.4,.15,-.85]])+path([[.46,.4],[.5,-.3,.15,-.85]]));add(0,.08,'#5d9b4c',path([[.15,-.85],[.5,-1.1,.85,-.75],[.45,-.55,.15,-.85]]),1);dot(1,.8,c,[-.45,.48],[.46,.52]);dot(2,.18,'#ffffff',[-.6,.32],[.31,.36])}
+  else if(style==='bows'){add(0,.16,inkShade(c,.85),path([[0,.05],[-.42,.8]])+path([[0,.05],[.42,.8]]));add(1,.16,c,path([[0,0],[-.5,-.72,-.9,-.5],[-1.02,0,-.9,.42],[-.5,.5,0,0]])+path([[0,0],[.5,-.72,.9,-.5],[1.02,0,.9,.42],[.5,.5,0,0]]),1);dot(2,.42,inkShade(c,.85),[0,0])}
+  else if(style==='leaves'){const s=n%2?1:-1;add(1,.08,mix?c:color,path([[0,0],[.25,s*.75,.85,s*.8],[.75,s*.15,0,0]]),1)}
+ });
+ const list=[...parts.values()].sort((a,b)=>a.z-b.z).map(({z,...p})=>p);
+ if(style==='leaves'&&pts.length>1)list.unshift({w:Math.max(3,r(R*.13)),...(mix?{c:'#7fb77e'}:{}),d:inkParts(pts.map(([x,y])=>[x,y,9])).map(p=>p.d).join('')});
+ // at: where each picture is, so the eraser can take them one at a time.
+ return {...inkStroke(color,false,list),...(style==='leaves'?{}:{at:spots.map(([x,y])=>[r(x),r(y)])})};
+}
+/* What a stroke looks like in each pen. A part may have its own color (c), opacity (o), dashes (dash) and be filled in (f); versions of
+   the app that don't know those still show the stroke, in its plain color. */
+function inkMake({pts,style,size:S,color,hl,mix}){
+ const even=pts.map(([x,y])=>[x,y,S]),one=()=>inkParts(even).map(p=>p.d).join(''),plain=()=>inkStroke(color,hl,inkParts(pts));
+ if(hl||!style||style==='pen')return plain();
+ if(INK_STAMPS.includes(style))return inkStamps(style,pts,S,color,mix);
+ if(style==='brush'){
+  // A flat nib held at 45 degrees: wide one way, thin the other.
+  let w=S;return inkStroke(color,false,inkParts(pts.map(([x,y],i)=>{
+   const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],st=Math.max(3,S/8);
+   if(a!==b)w=w*.6+S*(.3+1.5*Math.abs(Math.sin(Math.atan2(b[1]-a[1],b[0]-a[0])+Math.PI/4)))*.4;
+   return [x,y,Math.max(st,Math.round(w/st)*st)]})));
+ }
+ if(INK_GRADIENTS[style]){
+  const g=INK_GRADIENTS[style],turn=[...g,...(style==='rainbow'?[]:g.slice(1,-1).reverse())],step=Math.max(160,S*3);let run=0;
+  return inkStroke(g[0],false,inkParts(even.map((p,i)=>{if(i)run+=Math.hypot(p[0]-even[i-1][0],p[1]-even[i-1][1]);return [...p,turn[Math.floor(run/step)%turn.length]]})));
+ }
+ const d=one(),R=Math.round,layer=(w,x={})=>({w:R(w),...x,d});
+ if(style==='neon')return inkStroke(color,false,[layer(S*3,{o:.16}),layer(S*1.9,{o:.3}),layer(S),layer(S*.36,{c:'#ffffff'})]);
+ if(style==='dots')return inkStroke(color,false,[layer(S,{dash:'1 '+R(S*2)})]);
+ if(style==='dashes')return inkStroke(color,false,[layer(S*.7,{dash:R(S*2.4)+' '+R(S*2)})]);
+ // Specks around the line, always in the same places for the same stroke.
+ const specks=(every,n,spread)=>{
+  let s='',k=0;const rnd=i=>{const v=Math.sin(i*127.1+pts[0][0]*.37+pts[0][1]*.71)*43758.5453;return v-Math.floor(v)};
+  const put=(x,y)=>{for(let j=0;j<n;j++,k++){const a=rnd(k*2)*6.283,q=spread*Math.sqrt(rnd(k*2+1));s+=`M${R(x+q*Math.cos(a))} ${R(y+q*Math.sin(a))}h1`}};
+  put(...even[0]);let run=0,next=every;
+  for(let i=1;i<even.length;i++){const [px,py]=even[i-1],[x,y]=even[i],len=Math.hypot(x-px,y-py);for(;next<=run+len&&k<1500;next+=every){const f=(next-run)/len;put(px+(x-px)*f,py+(y-py)*f)}run+=len}
+  return s;
+ };
+ if(style==='spray')return inkStroke(color,false,[layer(S*2.4,{o:.14}),layer(S*1.3,{o:.3}),{w:R(Math.max(10,S*.26)),d:specks(S,3,S*1.6)}]);
+ if(style==='glitter')return inkStroke(color,false,[layer(S*1.1,{o:.5}),{w:R(Math.max(10,S*.42)),d:specks(S*.9,1,S*.9)},{w:R(Math.max(8,S*.3)),c:'#ffffff',d:specks(S*1.2,1,S*.4)}]);
+ return plain();
+}
+/* ---- Erasing only where the eraser passes ----
+   The eraser is a round tip of radius R moving from a to b. A stroke stays one stroke, with a gap in it. */
+const inkGap=(x,y,[ax,ay],[bx,by])=>{const dx=bx-ax,dy=by-ay,n=dx*dx+dy*dy,t=n?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/n)):0;return Math.hypot(x-ax-dx*t,y-ay-dy*t)};
+// A part's pieces (one for each M), with their straight and curved bits.
+function inkPieces(p){
+ return p.pieces??=p.d.split(/(?=M)/).map(d=>{
+  let x=0,y=0;const bits=[],box=[1e9,1e9,-1e9,-1e9],see=(a,b)=>{box[0]=Math.min(box[0],a);box[1]=Math.min(box[1],b);box[2]=Math.max(box[2],a);box[3]=Math.max(box[3],b)};
+  for(const [,c,args] of d.matchAll(/([Mqlh])([^Mqlh]*)/g)){
+   const n=args.trim().split(/ +/).map(Number);
+   if(c==='M'){[x,y]=n;see(x,y);continue}
+   const a=[x,y],m=c==='q'?[x+n[0],y+n[1]]:null;x+=c==='q'?n[2]:n[0];y+=c==='q'?n[3]:c==='h'?0:n[1];if(m)see(...m);see(x,y);bits.push({a,m,b:[x,y]});
+  }
+  return {d,box,bits,dot:bits.length===1&&!bits[0].m&&Math.hypot(bits[0].b[0]-bits[0].a[0],bits[0].b[1]-bits[0].a[1])<=1};
+ });
+}
+const inkOn=({a,m,b},t)=>{const u=1-t;return m?[u*u*a[0]+2*u*t*m[0]+t*t*b[0],u*u*a[1]+2*u*t*m[1]+t*t*b[1]]:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};
+// Walks along a piece in short steps and keeps the steps that keep(from,to,distance so far) allows.
+function inkKeep(piece,step,keep){
+ let d='',run=0,open=false,cx=0,cy=0;const r=Math.round;
+ const add=(bit,t0,t1)=>{
+  const [sx,sy]=inkOn(bit,t0),[ex,ey]=inkOn(bit,t1).map(r);if(!open){cx=r(sx);cy=r(sy);d+=`M${cx} ${cy}`;open=true}
+  if(bit.m){const {a,m}=bit,b=bit.b,u=1-t0,q=[0,1].map(i=>r(u*(1-t1)*a[i]+(u*t1+t0*(1-t1))*m[i]+t0*t1*b[i]));d+=`q${q[0]-cx} ${q[1]-cy} ${ex-cx} ${ey-cy}`}
+  else d+=`l${ex-cx} ${ey-cy}`;
+  cx=ex;cy=ey;
+ };
+ for(const bit of piece.bits){
+  const {a,m,b}=bit,len=m?Math.hypot(m[0]-a[0],m[1]-a[1])+Math.hypot(b[0]-m[0],b[1]-m[1]):Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(len/step));let from=-1,p=a;
+  for(let i=0;i<n;i++){
+   const next=inkOn(bit,(i+1)/n),yes=keep(p,next,run);run+=Math.hypot(next[0]-p[0],next[1]-p[1]);p=next;
+   if(yes&&from<0)from=i;
+   if(!yes){if(from>=0)add(bit,from/n,i/n);from=-1;open=false}
+  }
+  if(from>=0)add(bit,from/n,1);
+ }
+ return d;
+}
+// Dashes and dots written out one by one, so that erasing some doesn't move the rest.
+function inkUndash(p){
+ if(!p.dash)return p;if(p.undashed)return p.undashed;
+ const [on,off]=p.dash.split(' ').map(Number);let d='';
+ for(const x of inkPieces(p)){
+  if(x.dot){d+=x.d;continue}
+  if(on>1){d+=inkKeep(x,12,(a,b,run)=>run%(on+off)<on);continue}
+  let next=0;inkKeep(x,12,(a,b,run)=>{if(run>=next){d+=`M${Math.round(a[0])} ${Math.round(a[1])}h1`;next+=on+off}return false});
+ }
+ const {dash,path,pieces,...rest}=p;return p.undashed=d?{...rest,d}:p;
+}
+function inkInside([x,y],piece){
+ let yes=false;const pts=piece.bits.flatMap(b=>b.m?[b.a,inkOn(b,.5)]:[b.a]);
+ pts.forEach(([ax,ay],i)=>{const [bx,by]=pts[(i+1)%pts.length];if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)yes=!yes});return yes;
+}
+// The stroke without what the eraser touched: the same stroke if it touched nothing, null if nothing is left.
+function inkCut(s,a,b,R){
+ const near=(box,D)=>Math.max(a[0],b[0])>box[0]-D&&Math.min(a[0],b[0])<box[2]+D&&Math.max(a[1],b[1])>box[1]-D&&Math.min(a[1],b[1])<box[3]+D;
+ if(!near(s.box,R))return s;
+ // Whether the tip touches a piece at all.
+ const touches=(p,x)=>{const D=R+p.w/2;if(!near(x.box,D))return false;let hit=false;inkKeep(x,20,(m,n)=>{hit||=inkGap(...m,a,b)<D-2||inkGap(...n,a,b)<D-2;return false});return hit||(!!p.f&&(inkInside(a,x)||inkInside(b,x)))};
+ let parts,at=s.at;
+ if(at){
+  // Little pictures go one at a time, whole.
+  const spot=x=>{const cx=(x.box[0]+x.box[2])/2,cy=(x.box[1]+x.box[3])/2;let best=0,bd=1e18;at.forEach(([m,n],i)=>{const d=(m-cx)**2+(n-cy)**2;if(d<bd){bd=d;best=i}});return best},gone=new Set();
+  for(const p of s.parts)for(const x of inkPieces(p)){if(touches(p,x))gone.add(x.spot??=spot(x))}
+  if(!gone.size)return s;
+  parts=s.parts.map(p=>({...p,d:inkPieces(p).filter(x=>!gone.has(x.spot??=spot(x))).map(x=>x.d).join('')}));at=at.filter((_,i)=>!gone.has(i));
+ }else{
+  let any=false;
+  parts=s.parts.map(p0=>{
+   const p=inkUndash(p0),D=R+p.w/2;let cut=false;
+   const d=inkPieces(p).map(x=>{if(!touches(p,x))return x.d;cut=true;return x.dot||p.f?'':inkKeep(x,15,(m,n)=>inkGap(...m,a,b)>=D-2&&inkGap(...n,a,b)>=D-2)}).join('');
+   if(!cut)return p0;any=true;return {...p,d};
+  });
+  if(!any)return s;
+ }
+ parts=parts.filter(p=>p.d).map(({pieces,path,undashed,...p})=>p);
+ if(!parts.length)return null;
+ return {...inkStroke(s.color,s.hl,parts),...(at?{at}:{}),...(s.x||s.y?{x:s.x,y:s.y}:{})};
+}
+// A shape between two points, as points for the pen. Lines close to straight or 45 degrees snap to it.
+function inkShape(kind,[x0,y0],[x1,y1],w){
+ const pts=[],add=(x,y)=>pts.push([Math.min(INK_W,Math.max(0,x)),Math.max(0,y),w]),to=(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/200));for(let i=0;i<=n;i++)add(ax+(bx-ax)*i/n,ay+(by-ay)*i/n);add(bx,by)};
+ if(Math.hypot(x1-x0,y1-y0)<60)return null;
+ if(kind==='box'){to(x0,y0,x1,y0);to(x1,y0,x1,y1);to(x1,y1,x0,y1);to(x0,y1,x0,y0);return pts}
+ if(kind==='oval'){const cx=(x0+x1)/2,cy=(y0+y1)/2;for(let i=0;i<=48;i++)add(cx+(x1-x0)/2*Math.cos(i*Math.PI/24),cy+(y1-y0)/2*Math.sin(i*Math.PI/24));return pts}
+ const a=Math.atan2(y1-y0,x1-x0),near=Math.round(a/(Math.PI/4))*Math.PI/4,len=Math.hypot(x1-x0,y1-y0),b=Math.abs(a-near)<.07?near:a;x1=x0+len*Math.cos(b);y1=y0+len*Math.sin(b);
+ to(x0,y0,x1,y1);
+ if(kind==='arrow'){const h=Math.min(len*.4,Math.max(260,w*5));for(const s of [2.6,-2.6]){const hx=x1+h*Math.cos(b+s),hy=y1+h*Math.sin(b+s);to(x1,y1,hx,hy);to(hx,hy,x1,y1)}}
+ return pts;
+}
+const inkAttrs=p=>({'stroke-width':p.w,...(p.c?{stroke:p.c}:{}),...(p.f?{fill:p.c}:{}),...(p.o?{'stroke-opacity':p.o}:{}),...(p.dash?{'stroke-dasharray':p.dash}:{}),d:p.d});
+const inkPartsHtml=parts=>parts.map(p=>`<path ${Object.entries(inkAttrs(p)).map(([k,v])=>`${k}='${v}'`).join(' ')}/>`).join('');
 function inkSvg(strokes,paper,maxH=INK_MAX_H){
  const h=Math.min(maxH,Math.max(2400,Math.ceil(Math.max(...strokes.map(s=>s.box[3]+(s.y||0)))+400)));
  const line=`stroke='#d5dfe6' stroke-width='12' fill='none'`,pat=(w,inner)=>`<defs><pattern id='p' width='${w}' height='${w}' patternUnits='userSpaceOnUse'>${inner}</pattern></defs><rect width='${INK_W}' height='${h}' fill='url(#p)'/>`;
  const bg={lined:pat(400,`<path d='M0 394h400' ${line}/>`),grid:pat(300,`<path d='M0 294h300M294 0v300' ${line}/>`),dots:pat(300,`<circle cx='150' cy='150' r='16' fill='#b9c6cf'/>`)}[paper]||'';
- const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='${Math.round(h/10)}' viewBox='0 0 ${INK_W} ${h}' data-paper='${paper}'><rect width='${INK_W}' height='${h}' fill='#fff'/>${bg}<g fill='none' stroke-linecap='round' stroke-linejoin='round'>${strokes.map(s=>`<g stroke='${s.color}'${s.x||s.y?` transform='translate(${s.x||0} ${s.y||0})'`:''}${s.hl?` class='hl' style='mix-blend-mode:multiply'`:''}>${s.parts.map(p=>`<path stroke-width='${p.w}' d='${p.d}'/>`).join('')}</g>`).join('')}</g></svg>`;
+ const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='${Math.round(h/10)}' viewBox='0 0 ${INK_W} ${h}' data-paper='${paper}'><rect width='${INK_W}' height='${h}' fill='#fff'/>${bg}<g fill='none' stroke-linecap='round' stroke-linejoin='round'>${strokes.map(s=>`<g stroke='${s.color}'${s.x||s.y?` transform='translate(${s.x||0} ${s.y||0})'`:''}${s.hl?` class='hl' style='mix-blend-mode:multiply'`:''}${s.at?` data-at='${s.at.join(' ').replace(/,/g,' ')}'`:''}>${inkPartsHtml(s.parts)}</g>`).join('')}</g></svg>`;
  return 'data:image/svg+xml,'+svg.replace(/[%#<>"]/g,encodeURIComponent);
 }
 // Reads a saved drawing back. Anything that isn't a plain stroke is ignored; null when it isn't a drawing.
@@ -2157,10 +2327,11 @@ function readInk(src){
   const doc=new DOMParser().parseFromString(decodeURIComponent(src.slice(src.indexOf(',')+1)),'image/svg+xml'),root=doc.documentElement;
   if(root.nodeName!=='svg'||!root.dataset.paper)return null;
   const strokes=[...root.querySelectorAll('g[stroke]')].filter(g=>isHex(g.getAttribute('stroke'))).map(g=>{
-   const parts=[...g.querySelectorAll('path')].map(p=>({w:+p.getAttribute('stroke-width'),d:p.getAttribute('d')||''})).filter(p=>p.w>0&&/^M[-\d Mqlh]+$/.test(p.d));
+   const parts=[...g.querySelectorAll('path')].map(p=>{const c=p.getAttribute('stroke'),o=+p.getAttribute('stroke-opacity'),dash=p.getAttribute('stroke-dasharray')||'';return {w:+p.getAttribute('stroke-width'),...(isHex(c)?{c,...(p.getAttribute('fill')===c?{f:1}:{})}:{}),...(o>0&&o<1?{o}:{}),...(/^\d+ \d+$/.test(dash)?{dash}:{}),d:p.getAttribute('d')||''}}).filter(p=>p.w>0&&/^M[-\d Mqlh]+$/.test(p.d));
    if(!parts.length)return null;
    const s=inkStroke(g.getAttribute('stroke'),g.classList.contains('hl'),parts),m=/^translate\((-?\d+) (-?\d+)\)$/.exec(g.getAttribute('transform')||'');
    if(m){s.x=+m[1];s.y=+m[2]}
+   const at=g.dataset.at;if(/^-?\d+( -?\d+)*$/.test(at||'')){const n=at.split(' ').map(Number);if(n.length%2===0)s.at=Array.from({length:n.length/2},(_,i)=>[n[i*2],n[i*2+1]])}
    return s;
   }).filter(Boolean);
   return {strokes,paper:INK_PAPERS.some(([k])=>k===root.dataset.paper)?root.dataset.paper:'blank'};
@@ -2169,45 +2340,117 @@ function readInk(src){
 let writing=null;// the open writing session: {editor,finish,penBelow}
 const inkPref=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 /* The writing tools, and what pens, fingers and the mouse do; shared by handwriting inside typed notes and by page
-   notes. view does the drawing: live(stroke), wipe(), add(stroke), redraw(), make(points,color,hl) for a finished
-   stroke, shift(stroke) for how far it was moved, pan(dx,dy), and optionally tap(e) and pinch. */
+   notes. view does the drawing: live(stroke), wipe(), add(stroke), redraw(),
+   shift(stroke) for how far it was moved, pan(dx,dy), and optionally tap(e) and pinch. */
 function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done}){
  const btn=(attr,label,ico)=>`<button type="button" class="ink-btn" ${attr} title="${label}" aria-label="${label}">${tbIco(ico)}</button>`;
  const tools=document.createElement('div');tools.className='ink-bar';
- // Groups fill one row each on narrow screens: tools and undo, colors and thickness, paper.
- tools.innerHTML=`<button type="button" class="ink-type" data-ink-done title="Back to typing"><b>T</b> Type</button><span class="ink-group" role="group" aria-label="Tool">${btn('data-ink-tool="pen"','Pen','M4 20l1-4L16 5l3 3L8 19zM14 7l3 3')}${btn('data-ink-tool="hl"','Highlighter','M9 14l-3 3v2h4l2-2M9 14l7-9 4 3-7 9zM3 22h12')}${btn('data-ink-tool="erase"','Eraser','M8 20l-5-5L13 5l6 6-9 9zM8 10l6 6M8 20h12')}</span><span class="ink-group">${btn('data-ink-undo','Undo','M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11')}${btn('data-ink-redo','Redo','m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13')}${btn('data-ink-clear','Erase all of this handwriting','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</span><span class="ink-group" role="group" aria-label="Color" data-ink-colors></span><span class="ink-group" role="group" aria-label="Thickness" data-ink-sizes></span><select class="select ink-paper" aria-label="Paper">${INK_PAPERS.map(([k,l])=>`<option value="${k}" ${k===paper?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="ink-finger" data-ink-finger title="Turn on to write with a finger. When off, only the pen writes and a finger scrolls.">Finger writing</button><span class="ink-status" role="status"></span>`;
- const q=s=>tools.querySelector(s),pick={pen:{color:INK_COLORS[0][1],size:42},hl:{color:HIGHLIGHTS[0][1],size:280}};
- let tool='pen',undo=[],redo=[],penOnly=inkPref(INK_PEN_KEY)==='1',penSeen=penOnly,act=null,pan=null,queued=false,told=false;const fingers=new Set();
+ // Groups fill one row each on narrow screens: tools, undo, colors and thickness, paper.
+ tools.innerHTML=`<button type="button" class="ink-type" data-ink-done title="Back to typing" aria-label="Back to typing"><b>T</b> <span>Type</span></button><span class="ink-group" role="group" aria-label="Tool">${btn('data-ink-tool="pen"','Pen','M4 20l1-4L16 5l3 3L8 19zM14 7l3 3')}<button type="button" class="ink-btn" data-ink-tool="fancy" title="Graffiti pens" aria-label="Graffiti pens"><svg class="tb-ico ink-can" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="inkCan" gradientUnits="userSpaceOnUse" x1="5" y1="9" x2="15" y2="22"><stop offset=".08" stop-color="#e5484d"/><stop offset=".26" stop-color="#f58a2b"/><stop offset=".42" stop-color="#efc02e"/><stop offset=".58" stop-color="#4fb548"/><stop offset=".76" stop-color="#2f8fe5"/><stop offset=".94" stop-color="#8a55dc"/></linearGradient></defs><path d="M5 10.5h10V20a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 5 20z" fill="url(#inkCan)" stroke="url(#inkCan)"/><path d="M7 10V7.5h6V10M8.8 7V4.5h2.4V7"/><g stroke-width="2.6"><path stroke="#e5484d" d="M15.5 5h.01"/><path stroke="#efb02e" d="M19 2.8h.01"/><path stroke="#2f8fe5" d="M19 7.2h.01"/><path stroke="#8a55dc" d="M22 5h.01"/></g></svg></button>${btn('data-ink-tool="hl"','Highlighter','M9 14l-3 3v2h4l2-2M9 14l7-9 4 3-7 9zM3 22h12')}${btn('data-ink-tool="shape"','Lines and shapes','M4 4h9v9H4zM15.5 21a5.5 5.5 0 1 0 0-11')}${btn('data-ink-tool="erase"','Eraser','M8 20l-5-5L13 5l6 6-9 9zM8 10l6 6M8 20h12')}</span><span class="ink-group">${btn('data-ink-undo','Undo','M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11')}${btn('data-ink-redo','Redo','m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13')}${btn('data-ink-clear','Erase all of this handwriting','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</span><span class="ink-group ink-styles" role="group" aria-label="Style" data-ink-styles></span><span class="ink-group" role="group" aria-label="Color" data-ink-colors></span><span class="ink-group" role="group" aria-label="Thickness" data-ink-sizes></span><button type="button" class="ink-btn" data-ink-panel aria-expanded="false" title="More colors and thickness" aria-label="More colors and thickness"><i class="ink-wheel"></i></button><select class="select ink-paper" aria-label="Paper">${INK_PAPERS.map(([k,l])=>`<option value="${k}" ${k===paper?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="ink-finger" data-note-preview title="Preview: see the note without tools" aria-label="Preview">${tbIco('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}<span>Preview</span></button><button type="button" class="ink-finger" data-ink-finger title="Turn on to write with a finger. When off, only the pen writes and a finger scrolls.">Finger writing</button><span class="ink-status" role="status"></span><div class="ink-panel" hidden></div>`;
+ // Each tool's color, size and style, and the quick colors, as last used on this device.
+ const q=s=>tools.querySelector(s),pick={pen:{color:INK_COLORS[0][1],size:42,style:'pen'},fancy:{color:'#e0559f',size:70,style:'hearts',mix:false},hl:{color:HIGHLIGHTS[0][1],size:280},shape:{color:INK_COLORS[0][1],size:42,style:'line'},erase:{size:90,style:'whole'}};
+ const quick={pen:INK_COLORS.map(x=>x[1]),hl:HIGHLIGHTS.map(x=>x[1])},recent={pen:[],hl:[]};
+ let tool='pen';
+ try{
+  const old=JSON.parse(inkPref('jasync-ink-tools')||'{}');
+  for(const k in pick){const o=old[k]||{},[lo,hi]=INK_RANGE[k];if(isHex(o.color)&&pick[k].color)pick[k].color=o.color;if(o.size>=lo&&o.size<=hi)pick[k].size=o.size;if(INK_STYLES[k]?.some(([s])=>s===o.style))pick[k].style=o.style;if(k==='fancy')pick[k].mix=o.mix===true}
+  for(const k in quick)if(old.quick?.[k]?.length===6&&old.quick[k].every(isHex))quick[k]=old.quick[k];
+ }catch{}
+ const keepPick=()=>inkPref('jasync-ink-tools',JSON.stringify({...pick,quick}));
+ const kind=()=>tool==='hl'?'hl':'pen',hasColor=()=>!!pick[tool].color&&!INK_GRADIENTS[pick[tool].style];
+ // A color that isn't on the bar takes the place of the one used longest ago; the others stay where they are.
+ const useColor=c=>{
+  const list=quick[kind()],used=recent[kind()];pick[tool].color=c;if(tool==='fancy')pick.fancy.mix=false;
+  if(!list.includes(c)){const i=list.map((x,i)=>[used.lastIndexOf(x),-i]).reduce((b,x,i,a)=>x[0]<a[b][0]||(x[0]===a[b][0]&&x[1]<a[b][1])?i:b,0);list[i]=c}
+  used.push(c);keepPick();
+ };
+ const canMix=()=>tool==='fancy'&&INK_STAMPS.includes(pick.fancy.style),mixed=()=>canMix()&&pick.fancy.mix;
+ const nameOf=c=>[...INK_COLORS,...HIGHLIGHTS].find(x=>x[1]===c)?.[0]||c;
+ const dot=c=>`<button type="button" class="ink-color" data-ink-color="${c}" style="--c:${c}" title="${nameOf(c)}" aria-label="${nameOf(c)}" aria-pressed="${c===pick[tool].color&&!mixed()}"></button>`;
+ // A little sample of each style, drawn with the pen itself.
+ const sample=(t,style)=>{
+  if(t==='erase'){
+   // The whole line fading away, or a line with a gap where the eraser is.
+   const rub=(x,y)=>`<g transform="translate(${x} ${y}) rotate(-35)"><rect x="-7" y="-4.5" width="14" height="9" rx="2.2" fill="#f28bab" stroke="currentColor" stroke-width="1.5"/><path d="M-1.5-4.5v9" stroke="currentColor" stroke-width="1.5"/></g>`;
+   return `<svg viewBox="0 0 48 26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round">${style==='whole'?`<path d="M4 19h31" stroke-width="2.6" stroke-dasharray=".1 5" opacity=".6"/>${rub(39,13)}`:`<path d="M4 19h10M34 19h10" stroke-width="3.2"/>${rub(24,13)}`}</g></svg>`;
+  }
+  if(INK_STAMPS.includes(style)){
+   const leaf=style==='leaves',s=inkMake({pts:leaf?Array.from({length:20},(_,i)=>[60+i*42,270+60*Math.sin(i/3),9]):[[475,265]],style,size:leaf?105:128,color:pick.fancy.color,mix:pick.fancy.mix});
+   return `<svg viewBox="0 0 950 520" aria-hidden="true"><g fill="none" stroke="${s.color}" stroke-linecap="round" stroke-linejoin="round">${inkPartsHtml(s.parts)}</g></svg>`;
+  }
+  const wave=Array.from({length:25},(_,i)=>[90+i*32,260+130*Math.sin(i/3.8),90]),shape=t==='shape'&&inkShape(style,style==='line'||style==='arrow'?[120,440]:[150,90],[style==='box'||style==='oval'?800:850,style==='box'||style==='oval'?430:80],60);
+  const s=inkMake({pts:shape||wave,style:t==='shape'?'pen':style,size:t==='shape'?60:t==='pen'?110:90,color:t==='fancy'&&!INK_GRADIENTS[style]?pick.fancy.color:'#3b4650',hl:false});
+  return `<svg viewBox="0 0 950 520" aria-hidden="true"><g fill="none" stroke="${t==='shape'||t==='pen'?'currentColor':s.color}" stroke-linecap="round" stroke-linejoin="round">${inkPartsHtml(s.parts)}</g></svg>`;
+ };
+ let undo=[],redo=[],penOnly=inkPref(INK_PEN_KEY)==='1',penSeen=penOnly,act=null,pan=null,queued=false,told=false,copying=false;const fingers=new Set();
+ const closePanel=()=>{if(!q('.ink-panel').hidden){q('.ink-panel').hidden=true;paint()}};
+ // "Copy a color from the page": the next touch takes the color of the ink under it.
+ const setCopying=on=>{if(on===copying)return;copying=on;el.classList.toggle('is-copying',on);if(on)toast('Tap a line on the page to use its color.',4000)};
+ const copyColor=e=>{
+  const [x,y]=at(e);hit.lineWidth=1;setCopying(false);
+  for(const s of [...pad.strokes].reverse()){
+   const [dx,dy]=view.shift?.(s)||[0,0],p=[...s.parts].reverse().find(p=>{hit.lineWidth=p.w+60;return p.c!=='#ffffff'&&(hit.isPointInStroke(p.path,x-dx,y-dy)||(p.f&&hit.isPointInPath(p.path,x-dx,y-dy)))});if(!p)continue;
+   const c=p.c||s.color;useColor(tool==='hl'?pastelColor(c):c);paint();return toast('Color copied');
+  }
+  toast('There is no line there. The color stays the same.',3000);
+ };
  const paint=()=>{
   tools.querySelectorAll('[data-ink-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.inkTool===tool)));
-  const p=pick[tool],colors=tool==='hl'?HIGHLIGHTS:INK_COLORS;
-  q('[data-ink-colors]').hidden=q('[data-ink-sizes]').hidden=!p;
-  if(p){
-   q('[data-ink-colors]').innerHTML=colors.map(([n,c])=>`<button type="button" class="ink-color" data-ink-color="${c}" style="--c:${c}" title="${n}" aria-label="${n}" aria-pressed="${c===p.color}"></button>`).join('');
-   q('[data-ink-sizes]').innerHTML=INK_SIZES[tool].map(([n,w],i)=>`<button type="button" class="ink-btn" data-ink-size="${w}" title="${n}" aria-label="${n}" aria-pressed="${w===p.size}"><i style="height:${[2,4,8][i]}px"></i></button>`).join('');
+  const p=pick[tool],styles=INK_STYLES[tool],panel=q('.ink-panel');
+  q('[data-ink-styles]').hidden=!styles;q('[data-ink-styles]').className='ink-group ink-styles is-'+tool;
+  const want=styles?tool+(tool==='fancy'?p.color+p.mix:''):'';
+  if(styles&&q('[data-ink-styles]').dataset.for!==want){q('[data-ink-styles]').dataset.for=want;q('[data-ink-styles]').innerHTML=styles.map(([k,n])=>`<button type="button" class="ink-style" data-ink-style="${k}" title="${n}" aria-label="${n}">${sample(tool,k)}</button>`).join('')}
+  tools.querySelectorAll('[data-ink-style]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.inkStyle===p.style)));
+  q('[data-ink-colors]').hidden=!hasColor();
+  if(hasColor())q('[data-ink-colors]').innerHTML=quick[kind()].map(dot).join('')+(canMix()?`<button type="button" class="ink-color ink-mix" data-ink-mix title="Mixed colors" aria-label="Mixed colors" aria-pressed="${mixed()}"></button>`:'');
+  q('[data-ink-sizes]').innerHTML=INK_SIZES[tool].map(([n,w],i)=>`<button type="button" class="ink-btn" data-ink-size="${w}" title="${n}" aria-label="${n}" aria-pressed="${w===p.size}">${tool==='erase'?`<i class="is-round" style="width:${[6,12,20][i]}px;height:${[6,12,20][i]}px"></i>`:`<i style="height:${[2,4,8][i]}px"></i>`}</button>`).join('');
+  q('[data-ink-panel]').setAttribute('aria-expanded',String(!panel.hidden));
+  if(!panel.hidden){
+   const [lo,hi]=INK_RANGE[tool],range=panel.querySelector('[data-ink-range]');
+   const key=tool+p.color+p.style+p.mix+quick[kind()].join();
+   if(panel.dataset.for!==key||!range){
+    panel.dataset.for=key;
+    panel.innerHTML=`${hasColor()?`${INK_PALETTES[kind()].map(([n,l])=>`<b>${n}</b><div class="ink-swatches" role="group" aria-label="${n}">${l.map(dot).join('')}</div>`).join('')}<div class="ink-more"><label class="ink-own"><i style="--c:${p.color}"></i>Your own color<input type="color" data-ink-own value="${p.color}" aria-label="Your own color"></label><button type="button" class="ink-own" data-ink-copy>${tbIco('M4 20l1-4 8-8 3 3-8 8zM12 6l6 6M15 9l3-3a2 2 0 0 0-3-3l-3 3')}Copy from page</button></div>`:tool==='erase'?'':'<p>This pen brings its own colors.</p>'}<label class="ink-range">${tool==='erase'?'Eraser size':'Thickness'}<input type="range" data-ink-range min="${lo}" max="${hi}" value="${p.size}"><i></i></label>`;
+   }
+   const dotEl=panel.querySelector('.ink-range i'),d=Math.max(2,Math.min(36,p.size*.075*(tool==='erase'?1.6:1)));dotEl.style.cssText=`width:${d}px;height:${d}px;background:${tool==='erase'?'var(--muted)':hasColor()?p.color:INK_GRADIENTS[p.style][0]}`;
   }
   q('[data-ink-undo]').disabled=!undo.length;q('[data-ink-redo]').disabled=!redo.length;q('[data-ink-clear]').disabled=!pad.strokes.length;
   q('[data-ink-finger]').hidden=!penOnly&&!penSeen;q('[data-ink-finger]').setAttribute('aria-pressed',String(!penOnly));
  };
- const setPenOnly=on=>{penOnly=on;inkPref(INK_PEN_KEY,on?'1':'0');steady(paint)};
+ // The tools' height can change: keep the note in place and the writing layer right on top of it.
+ const repaint=()=>{steady(paint);view.settle?.()};
+ const setPenOnly=on=>{penOnly=on;inkPref(INK_PEN_KEY,on?'1':'0');repaint()};
  const change=next=>{undo.push(pad.strokes);redo=[];pad.strokes=next;paint();changed()};
  const step=(from,to)=>{if(act||!from.length)return;to.push(pad.strokes);pad.strokes=from.pop();view.redraw();paint();changed()};
  const at=e=>{const r=el.getBoundingClientRect();return [Math.min(INK_W,Math.max(0,(e.clientX-r.left)/r.width*INK_W)),Math.min(maxH,Math.max(0,(e.clientY-r.top)/r.width*INK_W))]};
- const drawLive=()=>{queued=false;if(act?.pts)view.live(inkStroke(act.color,act.hl,inkParts(act.pts)))};
+ const drawLive=()=>{queued=false;const s=act?.pts&&drawn();if(s)view.live(s);else if(act?.pts)view.wipe()};
+ // The stroke so far; null while a shape is still too small.
+ const drawn=()=>{if(!act.shape)return inkMake(act);const p=act.pts,pts=inkShape(act.shape,p[0],p[p.length-1],act.size);return pts&&inkMake({...act,style:'pen',pts})};
  const addPoint=e=>{
-  const [x,y]=at(e),l=act.pts[act.pts.length-1];if(l&&Math.hypot(x-l[0],y-l[1])<18)return;
+  const [x,y]=at(e),l=act.pts[act.pts.length-1];if(act.shape&&l){act.pts[1]=[x,y,act.size];return}if(l&&Math.hypot(x-l[0],y-l[1])<18)return;
   let w=act.size;
-  if(!act.hl&&e.pointerType==='pen'&&e.pressure>0){act.press=act.press==null?e.pressure:act.press*.65+e.pressure*.35;const st=Math.max(4,act.size/8);w=Math.max(st,Math.round(act.size*(.45+1.1*act.press)/st)*st)}
+  if(!act.hl&&act.style==='pen'&&!act.shape&&e.pointerType==='pen'&&e.pressure>0){act.press=act.press==null?e.pressure:act.press*.65+e.pressure*.35;const st=Math.max(4,act.size/8);w=Math.max(st,Math.round(act.size*(.45+1.1*act.press)/st)*st)}
   act.pts.push([x,y,w]);
  };
  const hit=document.createElement('canvas').getContext('2d');hit.lineCap=hit.lineJoin='round';
+ // A circle as big as the eraser, while it is down.
+ let tip=null,tipDraw=0;
+ const showTip=(e,R)=>{if(!tip){tip=document.createElement('i');tip.className='ink-tip';document.body.append(tip)}const d=Math.max(6,R*2/INK_W*el.getBoundingClientRect().width);tip.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-d/2}px;top:${e.clientY-d/2}px`};
+ const endTip=()=>{tip?.remove();tip=null;if(tipDraw){cancelAnimationFrame(tipDraw);tipDraw=0;return true}return false};
  const eraseTo=e=>{
-  const [x,y]=at(e),[px,py]=act.from,n=Math.max(1,Math.ceil(Math.hypot(x-px,y-py)/INK_ERASER));act.from=[x,y];
-  const pts=Array.from({length:n},(_,i)=>[px+(x-px)*(i+1)/n,py+(y-py)*(i+1)/n]),R=INK_ERASER;
-  const left=pad.strokes.filter(s=>{const [dx,dy]=view.shift?.(s)||[0,0];return !pts.some(([c,d])=>{const a=c-dx,b=d-dy;return a>s.box[0]-R&&a<s.box[2]+R&&b>s.box[1]-R&&b<s.box[3]+R&&s.parts.some(p=>{hit.lineWidth=p.w+R*2;return hit.isPointInStroke(p.path,a,b)})})});
+  const R=pick.erase.size,[x,y]=at(e),[px,py]=act.from;showTip(e,R);
+  if(pick.erase.style==='part'){
+   act.from=[x,y];let cut=false;const next=[];
+   for(const s of pad.strokes){const [dx,dy]=view.shift?.(s)||[0,0],k=inkCut(s,[px-dx,py-dy],[x-dx,y-dy],R);if(k!==s)cut=true;if(k)next.push(k)}
+   if(cut){pad.strokes=next;if(!tipDraw)tipDraw=requestAnimationFrame(()=>{tipDraw=0;view.redraw()})}
+   return;
+  }
+  const n=Math.max(1,Math.ceil(Math.hypot(x-px,y-py)/R));act.from=[x,y];
+  const pts=Array.from({length:n},(_,i)=>[px+(x-px)*(i+1)/n,py+(y-py)*(i+1)/n]);
+  const left=pad.strokes.filter(s=>{const [dx,dy]=view.shift?.(s)||[0,0];return !pts.some(([c,d])=>{const a=c-dx,b=d-dy;return a>s.box[0]-R&&a<s.box[2]+R&&b>s.box[1]-R&&b<s.box[3]+R&&s.parts.some(p=>{hit.lineWidth=p.w+R*2;return hit.isPointInStroke(p.path,a,b)||(p.f&&hit.isPointInPath(p.path,a,b))})})});
   if(left.length!==pad.strokes.length){pad.strokes=left;view.redraw()}
  };
- const cancel=()=>{if(!act)return;if(act.erase&&pad.strokes!==act.before){pad.strokes=act.before;view.redraw()}view.wipe();act=null};
+ const cancel=()=>{if(!act)return;endTip();if(act.erase&&pad.strokes!==act.before){pad.strokes=act.before;view.redraw()}view.wipe();act=null};
  /* The first touch of a pen turns finger writing off, so a resting hand leaves no marks; a finger then scrolls.
     Without a pen, one finger writes and two fingers scroll. */
  const down=e=>{
@@ -2221,12 +2464,14 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done}){
    if(penOnly||fingers.size>1){cancel();pan={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now(),many:fingers.size>1};try{el.setPointerCapture(e.pointerId)}catch{}return}
   }else if(e.button!==0)return;
   if(act)return;
+  closePanel();
+  if(copying)return copyColor(e);
   try{el.setPointerCapture(e.pointerId)}catch{}
   // The pen's own eraser end or side button erases too.
   const erase=tool==='erase'||(e.pointerType==='pen'&&(e.buttons&34)>0);
   act={id:e.pointerId,type:e.pointerType,erase,before:pad.strokes};
   if(erase){act.from=at(e);eraseTo(e)}
-  else{const p=pick[tool];Object.assign(act,{hl:tool==='hl',color:p.color,size:p.size,pts:[]});addPoint(e);drawLive()}
+  else{const p=pick[tool];Object.assign(act,{hl:tool==='hl',color:p.color,size:p.size,style:tool==='shape'?'pen':p.style,mix:mixed(),shape:tool==='shape'?p.style:'',pts:[]});addPoint(e);drawLive()}
  };
  const move=e=>{
   if(pan&&e.pointerId===pan.id){
@@ -2251,21 +2496,28 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done}){
   if(!act||e.pointerId!==act.id)return;
   if(act.type==='pen')pad.lastPen=Date.now();
   if(e.type==='pointercancel'&&act.type==='touch')return cancel();
-  if(act.erase){const now=pad.strokes,before=act.before;act=null;if(now!==before){pad.strokes=before;change(now)}return}
-  const s=view.make(act.pts,act.color,act.hl);view.wipe();act=null;change([...pad.strokes,s]);view.add(s);
+  if(act.erase){const now=pad.strokes,before=act.before;act=null;if(endTip())view.redraw();if(now!==before){pad.strokes=before;change(now)}return}
+  const s=drawn();view.wipe();act=null;if(s){change([...pad.strokes,s]);view.add(s)}
  };
  el.addEventListener('pointerdown',down);el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
  el.addEventListener('contextmenu',e=>e.preventDefault());
  ['touchstart','touchmove'].forEach(t=>el.addEventListener(t,e=>e.preventDefault(),{passive:false}));// no handwriting-to-text, zoom or page drag on iPad
  tools.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if('inkTool' in d)tool=d.inkTool;else if('inkColor' in d)pick[tool].color=d.inkColor;else if('inkSize' in d)pick[tool].size=+d.inkSize;
+  if('inkTool' in d){tool=d.inkTool;setCopying(false);closePanel();keepPick();return repaint()}
+  if('inkStyle' in d){pick[tool].style=d.inkStyle;keepPick();if(tool==='erase')toast(b.title,1800);return repaint()}
+  if('inkPanel' in d){const open=q('.ink-panel').hidden;q('.ink-panel').hidden=!open;return paint()}
+  if('inkCopy' in d){closePanel();setCopying(true);return}
+  if('inkMix' in d){pick.fancy.mix=!pick.fancy.mix;keepPick();return paint()}
+  if('inkColor' in d)useColor(d.inkColor);else if('inkSize' in d){pick[tool].size=+d.inkSize;keepPick()}
   else if('inkUndo' in d)return step(undo,redo);else if('inkRedo' in d)return step(redo,undo);
   else if('inkClear' in d){change([]);return view.redraw()}
   else if('inkFinger' in d)return setPenOnly(!penOnly);
   else if('inkDone' in d)return done(true);
   paint();
  });
+ tools.addEventListener('input',e=>{if(e.target.matches('[data-ink-range]')){pick[tool].size=+e.target.value;keepPick();paint()}});
+ tools.addEventListener('change',e=>{if(e.target.matches('[data-ink-own]')&&isHex(e.target.value)){useColor(tool==='hl'?pastelColor(e.target.value):e.target.value);paint()}});
  q('.ink-paper').onchange=e=>{pad.paper=e.target.value;inkPref(INK_PAPER_KEY,pad.paper);onPaper()};
  const pad={strokes,paper,lastPen:0,down,cancel,paint,undo:()=>step(undo,redo),redo:()=>step(redo,undo),
   penBusy:()=>act?.type==='pen'||Date.now()-pad.lastPen<500,
@@ -2363,7 +2615,7 @@ function startWriting(editor,img=null,penEvent=null){
  const page=document.createElement('div');page.className='ink-page';page.innerHTML='<canvas></canvas><canvas class="ink-live"></canvas>';host.append(page);
  const [base,live]=page.querySelectorAll('canvas'),bx=base.getContext('2d'),lx=live.getContext('2d');
  let pageH=INK_H,k=1,shown=null,shownW=0;// k: canvas pixels per page unit
- const draw=(ctx,s)=>{ctx.strokeStyle=s.color;ctx.lineCap=ctx.lineJoin='round';ctx.globalCompositeOperation=s.hl&&ctx===bx?'multiply':'source-over';for(const p of s.parts){ctx.lineWidth=p.w;ctx.stroke(p.path)}ctx.globalCompositeOperation='source-over'};
+ const draw=(ctx,s)=>{ctx.strokeStyle=s.color;ctx.lineCap=ctx.lineJoin='round';ctx.globalCompositeOperation=s.hl&&ctx===bx?'multiply':'source-over';for(const p of s.parts){ctx.lineWidth=p.w;ctx.strokeStyle=p.c||s.color;ctx.globalAlpha=p.o||1;ctx.setLineDash(p.dash?p.dash.split(' ').map(Number):[]);if(p.f){ctx.fillStyle=p.c;ctx.fill(p.path)}ctx.stroke(p.path)}ctx.globalAlpha=1;ctx.setLineDash([]);ctx.globalCompositeOperation='source-over'};
  const redraw=()=>{
   bx.setTransform(k,0,0,k,0,0);bx.fillStyle='#fff';bx.fillRect(0,0,INK_W,pageH);
   bx.strokeStyle='#d5dfe6';bx.lineWidth=12;bx.beginPath();
@@ -2392,7 +2644,6 @@ function startWriting(editor,img=null,penEvent=null){
   live(s){if(shown)wipe();live.classList.toggle('is-hl',s.hl);draw(lx,s);shown=s.box},
   add(s){if(s.box[3]>pageH-INK_ROOM/2&&roomFor(s.box[3]))layout();else draw(bx,s)},
   redraw(){roomFor(bottom())?layout():redraw()},
-  make:(pts,color,hl)=>inkStroke(color,hl,inkParts(pts)),
   pan(dx,dy){scroller.scrollTop-=dy}};
  const steady=inkSteady(editor,scroller),dirty=()=>pad.strokes!==firstStrokes||(pad.paper!==firstPaper&&pad.strokes.length>0);
  const noteChanged=()=>editor.dispatchEvent(new Event('input',{bubbles:true}));
@@ -2443,7 +2694,7 @@ async function setupPage(prefix){
  const layer=cls=>{const s=svgEl('svg',{class:'page-ink '+cls,'aria-hidden':'true'}),g=svgEl('g',{transform:`scale(${1/PAGE_UNIT})`});s.append(g);sheet.append(s);return g};
  sheet.append(editor);const hlLayer=layer('is-hl'),penLayer=layer('is-pen'),liveHl=layer('is-hl'),livePen=layer('is-pen');sheet.append(cover);
  if(!editor.childNodes.length)editor.innerHTML='<p><br></p>';
- let strokes=[],locked=!!note.ink,zoom=1,fit=true;
+ let strokes=[],locked=!!note.ink,loading=locked,startSoon=false,zoom=1,fit=true;
  const setPaper=p=>{sheet.dataset.paper=INK_PAPERS.some(([k])=>k===p)?p:'blank'};setPaper(note.paper);
  /* Zoom */
  const fitZoom=()=>Math.min(1.25,((viewEl.clientWidth||PAGE_W+6)-6)/PAGE_W);
@@ -2472,10 +2723,16 @@ async function setupPage(prefix){
   const low=Math.max(0,...strokes.map(s=>s.box[3]+(s.y||0)))/PAGE_UNIT;
   sheet.style.minHeight=Math.max(PAGE_MIN_H,Math.ceil(low)+240)+'px';sheet.classList.toggle('is-empty',!strokes.length&&!editor.textContent.trim()&&!editor.querySelector('img,table,li'));sizeUp();
  };
- const group=s=>{const g=svgEl('g',{stroke:s.color});for(const p of s.parts)g.append(svgEl('path',{'stroke-width':p.w,d:p.d}));return g};
+ const group=s=>{const g=svgEl('g',{stroke:s.color});for(const p of s.parts)g.append(svgEl('path',inkAttrs(p)));return g};
  const show=()=>{
   const now=new Set(strokes);for(const [s,g] of nodes)if(!now.has(s)){g.remove();nodes.delete(s)}
-  for(const s of strokes)if(!nodes.has(s)){const g=group(s);move(g,s);nodes.set(s,g);(s.hl?hlLayer:penLayer).append(g)}
+  // From the top one down, so a line that comes back (undo) goes in its old place between the others.
+  let hlNext=null,penNext=null;
+  for(let i=strokes.length-1;i>=0;i--){
+   const s=strokes[i];let g=nodes.get(s);
+   if(!g){g=group(s);move(g,s);nodes.set(s,g);s.hl?hlLayer.insertBefore(g,hlNext):penLayer.insertBefore(g,penNext)}
+   if(s.hl)hlNext=g;else penNext=g;
+  }
   room();
  };
  /* Ink follows words. Strokes close to each other move as one group, so handwriting never falls apart. A group
@@ -2546,6 +2803,7 @@ async function setupPage(prefix){
   savedStrokes=strokes;savedId=note.ink||'';
  };
  const start=(penEvent=null)=>{
+  if(loading){startSoon=true;return false}// starts by itself once the handwriting is here
   if(locked){toast('This page’s handwriting isn’t on this device yet. Go online and open the note again before writing.',5000);return false}
   if(writing)writing.finish();
   settle();
@@ -2556,7 +2814,6 @@ async function setupPage(prefix){
    wipe(){liveHl.replaceChildren();livePen.replaceChildren()},
    add(){},// change() has already shown it
    redraw(){strokes=pad.strokes;show()},
-   make:(pts,color,hl)=>inkStroke(color,hl,inkParts(pts)),
    pan(dx,dy){viewEl.scrollLeft-=dx;scroller.scrollTop-=dy},
    // Pen writers tap with a finger to type there.
    tap(e){
@@ -2594,9 +2851,11 @@ async function setupPage(prefix){
  if(!note.ink){if(writeNow)start();return}
  const src=await loadImageSrc(note.ink).catch(()=>null),saved=src&&readInk(src);
  if(!sheet.isConnected)return;
- if(!saved){box.insertAdjacentHTML('afterbegin','<p class="page-missing" role="status">The handwriting on this page isn’t on this device yet. Go online and open the note again.</p>');return}
+ if(!saved){loading=false;box.insertAdjacentHTML('afterbegin','<p class="page-missing" role="status">The handwriting on this page isn’t on this device yet. Go online and open the note again.</p>');return}
  await document.fonts?.ready;
- locked=false;strokes=savedStrokes=saved.strokes;show();look();
+ if(!sheet.isConnected)return;
+ locked=loading=false;strokes=savedStrokes=saved.strokes;show();look();
+ if(startSoon&&!sheet.closest('.is-preview')&&!sheet.classList.contains('is-preview'))start();
 }
 // New note or lesson: typed, or a page to write on.
 function chooseNoteKind(title,pick){
@@ -2610,7 +2869,7 @@ function chooseNoteKind(title,pick){
 let penTouch=false;
 document.addEventListener('pointerdown',e=>{
  penTouch=false;if(e.pointerType!=='pen')return;
- const page=pageOf(e.target),ed=page?.editor||e.target.closest?.('.note-editor');if(!ed)return;
+ const page=pageOf(e.target),ed=page?.editor||e.target.closest?.('.note-editor');if(!ed||ed.closest('.is-preview'))return;
  let ok=false;
  if(page)ok=writing?.editor!==ed&&page.start(e);
  else{
@@ -2622,8 +2881,24 @@ document.addEventListener('pointerdown',e=>{
 },true);
 ['touchstart','touchmove'].forEach(t=>document.addEventListener(t,e=>{if(penTouch&&e.cancelable&&e.target.closest?.('.note-editor,.page-sheet'))e.preventDefault()},{passive:false,capture:true}));
 try{if(localStorage.getItem(INK_PEN_KEY)==='1')document.documentElement.classList.add('has-pen')}catch{}
-document.addEventListener('mousedown',e=>{if(e.target.closest('[data-draw],.ink-bar button,.page-zoom button'))e.preventDefault()});
+document.addEventListener('mousedown',e=>{if(e.target.closest('[data-draw],.ink-bar button:not([data-ink-range]),.page-zoom button'))e.preventDefault()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-draw]');if(!b)return;const ed=document.getElementById(b.closest('.editor-toolbar').dataset.target),page=pageOf(ed);page?page.start():startWriting(ed)});
+/* ---- Preview ---- The note as a reader sees it: no tools, and nothing can be changed by accident. */
+function setPreview(editor,on){
+ const host=editor?.closest('.note-sheet'),bar=host?.querySelector('.editor-toolbar');if(!bar||host.classList.contains('is-preview')===on)return;
+ if(on&&writing)writing.finish();
+ closeToolbarMenus();
+ if(on&&document.activeElement&&host.contains(document.activeElement))document.activeElement.blur();
+ const scroller=editor.closest('.modal')||document.scrollingElement;
+ inkSteady(editor,scroller)(()=>{
+  host.classList.toggle('is-preview',on);editor.contentEditable=String(!on);
+  const title=host.querySelector('.note-editor-title');if(title)title.readOnly=on;
+  if(on){const b=document.createElement('div');b.className='preview-bar';b.innerHTML='<span>Preview</span><button type="button" class="primary" data-note-preview>Back to editing</button>';bar.after(b)}
+  else host.querySelector('.preview-bar')?.remove();
+ });
+ host.querySelector('.lesson-preview span').textContent=on?'Edit':'Preview';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-note-preview]');if(!b)return;const host=b.closest('.note-sheet'),ed=host?.querySelector('.note-editor');if(ed)setPreview(ed,!host.classList.contains('is-preview'))});
 // One arrow that jumps to the end of a long lesson (scrolls the page) or general note (scrolls the popup) while you are
 // in its top half, and flips to jump back to the top once you are past the middle.
 (()=>{

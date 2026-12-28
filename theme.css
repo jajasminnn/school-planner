@@ -653,6 +653,36 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .page-sheet.is-writing .page-cover{display:block}
 .page-sheet.is-writing{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent),0 6px 22px rgba(25,45,55,.12)}
 .editor-toolbar button.tb-draw{background:var(--accent-soft);color:var(--accent-text,var(--accent));font-weight:700}
+.ink-bar{position:relative;min-width:0}.ink-bar>*{max-width:100%;box-sizing:border-box}
+body:has(.ink-panel:not([hidden])) .note-jump{display:none}
+.ink-styles{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.ink-bar .ink-style{width:46px;height:34px;flex:none;padding:3px;display:grid;place-items:center;border-radius:9px;color:var(--ink)}
+.ink-style svg{width:100%;height:100%;overflow:visible}
+.ink-styles.is-fancy{background:#fff;border-radius:10px}.ink-styles.is-fancy .ink-style:hover{background:#eef2f4}
+.ink-bar .ink-style[aria-pressed="true"]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}.ink-styles.is-fancy .ink-style[aria-pressed="true"]{background:#fff}
+.ink-bar .ink-btn i.is-round{border-radius:50%;background:none;border:1.6px solid currentColor}
+.ink-bar .ink-btn[aria-expanded="true"]{background:var(--accent-soft)}
+.ink-finger .tb-ico{width:16px;height:16px;margin-right:5px;vertical-align:-3px}
+.ink-panel{position:absolute;left:0;top:calc(100% + 10px);z-index:30;width:min(340px,100%);max-height:min(430px,60vh);overflow-y:auto;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 14px 40px rgba(15,30,40,.22)}
+.ink-panel[hidden]{display:none}
+.ink-panel b{display:block;margin:0 0 4px;font-size:12px;color:var(--muted)}.ink-panel p{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.ink-swatches{display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;gap:2px;margin-bottom:10px}
+.ink-more{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.ink-bar .ink-own{position:relative;display:inline-flex;align-items:center;gap:7px;width:auto;height:34px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer}
+.ink-own i{width:18px;height:18px;border-radius:50%;background:conic-gradient(#e5484d,#eab02e,#5cb338,#2f8fe5,#9a4fdb,#e5484d);box-shadow:inset 0 0 0 4px var(--panel),0 0 0 1.5px var(--line)}
+.ink-own input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.ink-own:focus-within{outline:2px solid var(--accent)}
+.ink-range{display:grid;grid-template-columns:auto 1fr 36px;align-items:center;gap:10px;font-size:12.5px;font-weight:600;color:var(--muted)}.ink-range input{width:100%;min-width:0;accent-color:var(--accent)}.ink-range i{justify-self:center;border-radius:50%}
+.ink-bar .ink-btn i.ink-wheel{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,var(--panel) 0 26%,transparent 28%),conic-gradient(#e5484d,#f0762b,#eab02e,#5cb338,#14a39a,#2f8fe5,#6d5ce7,#e0559f,#e5484d)}
+.ink-styles.is-fancy{display:grid;grid-template-columns:repeat(auto-fill,44px);flex:1 1 100%;gap:1px}
+.ink-bar .ink-mix,.ink-bar .ink-mix:hover{background:conic-gradient(#f28bab 0 60deg,#f6ab6b 0 120deg,#efc93f 0 180deg,#86cb8c 0 240deg,#74bbeb 0 300deg,#b097e6 0) content-box}
+.ink-bar .is-erase .ink-style{width:54px;padding:2px;color:var(--ink)}
+.ink-tip{position:fixed;z-index:2147483000;pointer-events:none;box-sizing:border-box;border-radius:50%;border:1.5px solid #3b4650;background:rgba(255,255,255,.45);box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.is-copying{cursor:copy!important}
+.is-preview .editor-toolbar{display:none}
+.modal .preview-bar{top:0!important}@media(max-width:760px){.preview-bar{top:80px!important}}
+.preview-bar{position:sticky;top:90px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:7px 8px 7px 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 6px 20px rgba(25,45,55,.1);font-size:13px;font-weight:650;color:var(--muted)}
+.is-preview .note-editor{cursor:default}.is-preview .note-editor img[data-drawing]{background:transparent;cursor:zoom-in}
+.is-preview .page-sheet.is-empty::before{content:none}
 .backup-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.backup-actions [hidden]{display:none}
 .restore-info dl{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:0 0 14px}.restore-info dt{color:var(--muted)}.restore-info dd{margin:0;font-weight:650}.restore-info p{margin:0 0 10px;line-height:1.5}
 .restore-warn{padding:10px 14px;border-radius:10px;background:color-mix(in srgb,#eab02e 18%,var(--panel))}
@@ -662,4 +692,4 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .note-kind .tb-ico{width:28px;height:28px;stroke-width:1.6;color:var(--accent-text,var(--accent))}
 .note-kind b{font-size:15px}.note-kind span{font-size:13px;line-height:1.45;color:var(--muted);font-weight:400}
 @media(max-width:1100px){.notebook-main:has(.page-box){padding:10px}.note-sheet:has(.page-box){padding-left:14px;padding-right:14px}.note-sheet .page-box{margin:0 -10px}.note-sheet:has(.page-box) .editor-toolbar{margin-left:-6px;margin-right:-6px}}
-@media(max-width:480px){.note-kinds{grid-template-columns:1fr}}
+@media(max-width:480px){.note-kinds{grid-template-columns:1fr}.ink-bar{gap:3px}.ink-group{gap:0}.ink-bar .ink-type{padding:0;width:32px}.ink-type span,.ink-bar [data-note-preview] span{display:none}.ink-bar .ink-btn{width:28px}.ink-bar .ink-style{width:34px;padding:2px}.ink-bar .is-erase .ink-style{width:50px}.ink-styles.is-fancy{grid-template-columns:repeat(9,1fr);gap:0}.ink-styles.is-fancy .ink-style{width:100%;height:31px;padding:1px}.ink-group[data-ink-colors]:has(.ink-mix) .ink-color{width:22px;padding:5px 2px}.ink-bar .ink-color{width:25px;height:27px;padding:4px 3px}.ink-bar .ink-swatches .ink-color{width:28px;height:28px;padding:4px}.ink-bar .ink-paper{width:80px;padding-left:8px;font-size:12px}.ink-bar .ink-finger{padding:0 7px;font-size:12px}.ink-bar [data-note-preview] .tb-ico{margin:0}.ink-status{width:50px;padding:0;overflow:hidden;font-size:11.5px}}
