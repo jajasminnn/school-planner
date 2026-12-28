@@ -646,11 +646,13 @@ body.dark .tk-subject .tk-subject-select,body.dark .tk-subject .tk-subject-selec
 .note-sheet .page-sheet .note-editor h2{font-size:24px;line-height:32px}.note-sheet .page-sheet .note-editor h3{font-size:19px;line-height:32px}
 .note-sheet .page-sheet .note-editor blockquote{margin:0;padding:0 14px}
 .page-sheet.is-empty::before{content:"Type here, or write anywhere on the page";position:absolute;left:48px;top:32px;font-size:17px;line-height:32px;font-style:italic;color:#94a0ab;pointer-events:none}
+.page-sheet.is-writing.is-empty::before{content:"Write or draw anywhere"}
 .page-ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .page-ink.is-hl{mix-blend-mode:multiply}
 .page-cover{position:absolute;inset:0;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
 .page-sheet.is-writing .page-cover{display:block}
 .page-sheet.is-writing{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent),0 6px 22px rgba(25,45,55,.12)}
+.editor-toolbar button.tb-draw{background:var(--accent-soft);color:var(--accent-text,var(--accent));font-weight:700}
 .note-kinds{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .note-kind{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:20px;border:1px solid var(--line);text-align:left;color:var(--ink);cursor:pointer}
 .note-kind:hover,.note-kind:focus-visible{border-color:var(--accent);outline:0;box-shadow:0 0 0 1px var(--accent)}
