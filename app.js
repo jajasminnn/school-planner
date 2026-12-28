@@ -2129,8 +2129,32 @@ const INK_GRADIENTS={
 const INK_PALETTES={
  pen:[['Classic',['#1f2933','#2f62d9','#d0453a','#1d7c50','#8b42c4','#e07b1f','#0f8a8a','#8a5a2b']],['Vivid',['#e5484d','#f0762b','#eab020','#5cb338','#14a39a','#2f8fe5','#6d5ce7','#e0559f']],['Pastel',['#f2a7a7','#f6c391','#ecd57a','#b5d79a','#93d3c4','#9cc8ee','#bdb2f0','#efb0d2']],['Muted',['#8c4a4a','#a8744a','#97873f','#5d7a52','#477a78','#4a6a8c','#6a5a8c','#8c5a78']],['Gray',['#000000','#3b4650','#5f6c79','#8a96a1','#b4bdc5','#d5dbe0']]],
  hl:[['Soft',['#fff3a3','#d4f5d0','#d6ebff','#ffd9e8','#ffe2c4','#e9dcff','#cdf3ee','#e8ebee']],['Bright',['#fff04d','#b8f56b','#8fe3ff','#ffa8d2','#ffc266','#d0b0ff','#7ff0d0','#ffb3a7']]]};
-const INK_PAPERS=[['blank','Blank'],['lined','Lined'],['grid','Grid'],['dots','Dotted']];
-const INK_PEN_KEY='jasync-pen-only',INK_PAPER_KEY='jasync-ink-paper';
+const INK_PAPERS=[['blank','Blank'],['lined','Lined'],['wide','Wide lines'],['margin','Notebook'],['grid','Grid'],['small','Small grid'],['graph','Graph'],['dots','Dotted'],['iso','Triangles'],['cornell','Cornell'],['check','Checklist'],['music','Music']];
+const INK_TINTS=[['white','White','#ffffff'],['cream','Cream','#fdf6e3'],['yellow','Yellow','#fff8c9'],['peach','Peach','#ffeadb'],['pink','Pink','#ffe9f0'],['lavender','Lavender','#f1ebff'],['blue','Blue','#e7f2fd'],['mint','Mint','#e6f6ec']];
+const inkIn=(list,k)=>list.some(x=>x[0]===k)?k:list[0][0],inkTint=k=>(INK_TINTS.find(x=>x[0]===k)||INK_TINTS[0])[2];
+/* One repeating tile per paper: its size and its lines [path, width, opacity, color], in page units. Lines are 400
+   apart, like typed text. Drawings in typed notes keep the 300 squares they always had (small). */
+function inkTile(paper,small=false){
+ const every=(n,step,f)=>Array.from({length:n},(_,i)=>f(i*step)).join(''),g=small?300:400,W=INK_W,rule=['M0 394h'+W,12,.24];
+ switch(paper){
+  case 'lined':return {w:W,h:400,p:[rule]};
+  case 'wide':return {w:W,h:800,p:[['M0 794h'+W,12,.28]]};
+  case 'margin':return {w:W,h:400,p:[rule,['M480 0v400',14,.5,'#d9534f']]};
+  case 'grid':return {w:g,h:g,p:[[`M0 ${g-6}h${g}M${g-6} 0v${g}`,12,.21]]};
+  case 'small':return {w:200,h:200,p:[['M0 194h200M194 0v200',10,.2]]};
+  case 'graph':return {w:1000,h:1000,p:[[every(4,200,i=>`M0 ${i+194}h1000M${i+194} 0v1000`),9,.17],['M0 994h1000M994 0v1000',14,.42]]};
+  case 'dots':return {w:g,h:g,p:[[`M${g/2} ${g/2}h.1`,32,.42]]};
+  case 'iso':return {w:400,h:693,p:[['M0 0L400 693M400 0L0 693M0 346.5h400M0 0h400M0 693h400',10,.2]]};
+  case 'cornell':return {w:W,h:400,p:[rule,['M2700 0v400',16,.5,'#d9534f']]};
+  case 'check':return {w:W,h:400,p:[rule,['M190 120h190v190h-190z',14,.5]]};
+  case 'music':return {w:W,h:1200,p:[[every(5,125,i=>`M0 ${i+350}h${W}`),11,.42]]};
+ }
+ return null;
+}
+const inkTileHtml=(t,strong=1)=>t.p.map(([d,w,o,c='#4a6b82'])=>`<path d='${d}' stroke='${c}' stroke-opacity='${Math.min(1,o*strong)}' stroke-width='${w*strong}' stroke-linecap='round' fill='none'/>`).join('');
+// The same tile as a CSS background; px is how many page units make one CSS pixel.
+const inkPaperCss=(paper,tint,px,strong=1)=>{const t=inkTile(paper);return {backgroundColor:inkTint(tint),backgroundImage:t?`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${t.w/px}' height='${t.h/px}' viewBox='0 0 ${t.w} ${t.h}'>${inkTileHtml(t,strong)}</svg>`).replace(/'/g,'%27')}")`:'none',backgroundSize:t?`${t.w/px}px ${t.h/px}px`:'auto'}};
+const INK_PEN_KEY='jasync-pen-only';
 // Points [x,y,width,color] to smooth curves. Neighbouring pieces of the same width and color share one path.
 function inkParts(pts){
  const parts=[],r=Math.round;
@@ -2361,11 +2385,10 @@ function inkShape(kind,[x0,y0],[x1,y1],w){
 }
 const inkAttrs=p=>({'stroke-width':p.w,...(p.c?{stroke:p.c}:{}),...(p.f?{fill:p.c}:{}),...(p.o?{'stroke-opacity':p.o}:{}),...(p.dash?{'stroke-dasharray':p.dash}:{}),d:p.d});
 const inkPartsHtml=parts=>parts.map(p=>`<path ${Object.entries(inkAttrs(p)).map(([k,v])=>`${k}='${v}'`).join(' ')}/>`).join('');
-function inkSvg(strokes,paper,maxH=INK_MAX_H){
+function inkSvg(strokes,paper,tint='white',maxH=INK_MAX_H){
  const h=Math.min(maxH,Math.max(2400,Math.ceil(Math.max(...strokes.map(s=>s.box[3]+(s.y||0)))+400)));
- const line=`stroke='#d5dfe6' stroke-width='12' fill='none'`,pat=(w,inner)=>`<defs><pattern id='p' width='${w}' height='${w}' patternUnits='userSpaceOnUse'>${inner}</pattern></defs><rect width='${INK_W}' height='${h}' fill='url(#p)'/>`;
- const bg={lined:pat(400,`<path d='M0 394h400' ${line}/>`),grid:pat(300,`<path d='M0 294h300M294 0v300' ${line}/>`),dots:pat(300,`<circle cx='150' cy='150' r='16' fill='#b9c6cf'/>`)}[paper]||'';
- const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='${Math.round(h/10)}' viewBox='0 0 ${INK_W} ${h}' data-paper='${paper}'><rect width='${INK_W}' height='${h}' fill='#fff'/>${bg}<g fill='none' stroke-linecap='round' stroke-linejoin='round'>${strokes.map(s=>`<g stroke='${s.color}'${s.x||s.y?` transform='translate(${s.x||0} ${s.y||0})'`:''}${s.hl?` class='hl' style='mix-blend-mode:multiply'`:''}${s.at?` data-at='${s.at.join(' ').replace(/,/g,' ')}'`:''}>${inkPartsHtml(s.parts)}</g>`).join('')}</g></svg>`;
+ const tile=inkTile(paper,true),bg=tile?`<defs><pattern id='p' width='${tile.w}' height='${tile.h}' patternUnits='userSpaceOnUse'>${inkTileHtml(tile)}</pattern></defs><rect width='${INK_W}' height='${h}' fill='url(#p)'/>`:'';
+ const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='${Math.round(h/10)}' viewBox='0 0 ${INK_W} ${h}' data-paper='${paper}' data-tint='${tint}'><rect width='${INK_W}' height='${h}' fill='${inkTint(tint)}'/>${bg}<g fill='none' stroke-linecap='round' stroke-linejoin='round'>${strokes.map(s=>`<g stroke='${s.color}'${s.x||s.y?` transform='translate(${s.x||0} ${s.y||0})'`:''}${s.hl?` class='hl' style='mix-blend-mode:multiply'`:''}${s.at?` data-at='${s.at.join(' ').replace(/,/g,' ')}'`:''}>${inkPartsHtml(s.parts)}</g>`).join('')}</g></svg>`;
  return 'data:image/svg+xml,'+svg.replace(/[%#<>"]/g,encodeURIComponent);
 }
 // Reads a saved drawing back. Anything that isn't a plain stroke is ignored; null when it isn't a drawing.
@@ -2381,7 +2404,7 @@ function readInk(src){
    const at=g.dataset.at;if(/^-?\d+( -?\d+)*$/.test(at||'')){const n=at.split(' ').map(Number);if(n.length%2===0)s.at=Array.from({length:n.length/2},(_,i)=>[n[i*2],n[i*2+1]])}
    return s;
   }).filter(Boolean);
-  return {strokes,paper:INK_PAPERS.some(([k])=>k===root.dataset.paper)?root.dataset.paper:'blank'};
+  return {strokes,paper:inkIn(INK_PAPERS,root.dataset.paper),tint:inkIn(INK_TINTS,root.dataset.tint)};
  }catch{return null}
 }
 let writing=null;// the open writing session: {editor,finish,penBelow}
@@ -2408,10 +2431,10 @@ const INK_UNDO_MAX=200,inkHistory=()=>({undo:[],redo:[],marks:[],mark:''});
 /* The writing tools, and what pens, fingers and the mouse do; shared by handwriting inside typed notes and by page
    notes. view does the drawing: live(stroke), wipe(), add(stroke), redraw(),
    shift(stroke) for how far it was moved, pan(dx,dy), and optionally tap(e) and pinch. */
-function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done,history=inkHistory()}){
+function inkPad({bar,el,view,steady,strokes,paper,tint='white',maxH,changed,onPaper,done,history=inkHistory()}){
  const btn=(attr,label,ico)=>`<button type="button" class="ink-btn" ${attr} title="${label}" aria-label="${label}">${tbIco(ico)}</button>`;
  const tools=document.createElement('div');tools.className='ink-bar';
- tools.innerHTML=`<button type="button" class="ink-type" data-ink-done title="Back to typing" aria-label="Back to typing"><b>T</b> <span>Type</span></button><span class="ink-group ink-steps">${btn('data-ink-undo','Undo','M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11')}${btn('data-ink-redo','Redo','m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13')}</span><span class="ink-group ink-tools" role="group" aria-label="Tool">${btn('data-ink-tool="pen"','Pens','M12 2.500l5.5 9-3 7h-5l-3-7zM12 3v8M9 21.500h6')}<button type="button" class="ink-btn" data-ink-tool="fancy" title="Graffiti pens" aria-label="Graffiti pens"><svg class="tb-ico ink-can" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="inkCan" gradientUnits="userSpaceOnUse" x1="5" y1="9" x2="15" y2="22"><stop offset=".08" stop-color="#e5484d"/><stop offset=".26" stop-color="#f58a2b"/><stop offset=".42" stop-color="#efc02e"/><stop offset=".58" stop-color="#4fb548"/><stop offset=".76" stop-color="#2f8fe5"/><stop offset=".94" stop-color="#8a55dc"/></linearGradient></defs><path d="M5 10.5h10V20a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 5 20z" fill="url(#inkCan)" stroke="url(#inkCan)"/><path d="M7 10V7.5h6V10M8.8 7V4.5h2.4V7"/><g stroke-width="2.6"><path stroke="#e5484d" d="M15.5 5h.01"/><path stroke="#efb02e" d="M19 2.8h.01"/><path stroke="#2f8fe5" d="M19 7.2h.01"/><path stroke="#8a55dc" d="M22 5h.01"/></g></svg></button>${btn('data-ink-tool="hl"','Highlighters','M9 14l-3 3v2h4l2-2M9 14l7-9 4 3-7 9zM3 22h12')}${btn('data-ink-tool="erase"','Eraser','M8 20l-5-5L13 5l6 6-9 9zM8 10l6 6M8 20h12')}${btn('data-ink-tool="lasso"','Select: move, copy, color or delete','M7.5 16.500C4.5 15.5 3 13.3 3 10.8 3 7 7 4 12 4s9 3 9 6.8-4 6.7-9 6.700c-.8 0-1.5 0-2.2-.2M7.5 16.500a2 2 0 1 0 2.3.8M8 19.500c0 1-.5 2-1.5 2.5')}${btn('data-ink-tool="shape"','Lines and shapes','M4 4h9v9H4zM15.5 21a5.5 5.5 0 1 0 0-11')}</span><span class="ink-group ink-colors" role="group" aria-label="Color" data-ink-colors></span><span class="ink-group ink-sizes" role="group" aria-label="Thickness" data-ink-sizes></span><span class="ink-group ink-picked" hidden><span></span>${btn('data-ink-copysel','Copy','M9 9h11v11H9zM5 15H4V4h11v1')}${btn('data-ink-delsel','Delete','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</span><span class="ink-group ink-end">${btn('data-ink-open="box"','My pens','M3 9h18v11H3zM7 9V4l1.5-2L10 4v5M14 9V4l1.5-2L17 4v5M9 14h6')}${btn('data-ink-open="more"','More','M5 12h.01M12 12h.01M19 12h.01')}</span><div class="ink-panel" data-panel="tool" hidden></div><div class="ink-panel ink-palette" data-panel="color" hidden></div><div class="ink-panel" data-panel="box" hidden></div><div class="ink-panel" data-panel="more" hidden><h4>More</h4><label class="ink-row">Paper<select class="select ink-paper" aria-label="Paper">${INK_PAPERS.map(([k,l])=>`<option value="${k}" ${k===paper?'selected':''}>${l}</option>`).join('')}</select></label><button type="button" class="ink-row" data-ink-finger title="When off, only the pen writes and a finger scrolls.">Finger writing<i class="ink-switch"></i></button><button type="button" class="ink-row" data-note-preview>${tbIco('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}<span>Preview the note</span></button></div><span class="ink-status" role="status"></span>`;
+ tools.innerHTML=`<button type="button" class="ink-type" data-ink-done title="Back to typing" aria-label="Back to typing"><b>T</b> <span>Type</span></button><span class="ink-group ink-steps">${btn('data-ink-undo','Undo','M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11')}${btn('data-ink-redo','Redo','m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13')}</span><span class="ink-group ink-tools" role="group" aria-label="Tool">${btn('data-ink-tool="pen"','Pens','M12 2.500l5.5 9-3 7h-5l-3-7zM12 3v8M9 21.500h6')}<button type="button" class="ink-btn" data-ink-tool="fancy" title="Graffiti pens" aria-label="Graffiti pens"><svg class="tb-ico ink-can" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="inkCan" gradientUnits="userSpaceOnUse" x1="5" y1="9" x2="15" y2="22"><stop offset=".08" stop-color="#e5484d"/><stop offset=".26" stop-color="#f58a2b"/><stop offset=".42" stop-color="#efc02e"/><stop offset=".58" stop-color="#4fb548"/><stop offset=".76" stop-color="#2f8fe5"/><stop offset=".94" stop-color="#8a55dc"/></linearGradient></defs><path d="M5 10.5h10V20a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 5 20z" fill="url(#inkCan)" stroke="url(#inkCan)"/><path d="M7 10V7.5h6V10M8.8 7V4.5h2.4V7"/><g stroke-width="2.6"><path stroke="#e5484d" d="M15.5 5h.01"/><path stroke="#efb02e" d="M19 2.8h.01"/><path stroke="#2f8fe5" d="M19 7.2h.01"/><path stroke="#8a55dc" d="M22 5h.01"/></g></svg></button>${btn('data-ink-tool="hl"','Highlighters','M9 14l-3 3v2h4l2-2M9 14l7-9 4 3-7 9zM3 22h12')}${btn('data-ink-tool="erase"','Eraser','M8 20l-5-5L13 5l6 6-9 9zM8 10l6 6M8 20h12')}${btn('data-ink-tool="lasso"','Select: move, copy, color or delete','M7.5 16.500C4.5 15.5 3 13.3 3 10.8 3 7 7 4 12 4s9 3 9 6.8-4 6.7-9 6.700c-.8 0-1.5 0-2.2-.2M7.5 16.500a2 2 0 1 0 2.3.8M8 19.500c0 1-.5 2-1.5 2.5')}${btn('data-ink-tool="shape"','Lines and shapes','M4 4h9v9H4zM15.5 21a5.5 5.5 0 1 0 0-11')}</span><span class="ink-group ink-colors" role="group" aria-label="Color" data-ink-colors></span><span class="ink-group ink-sizes" role="group" aria-label="Thickness" data-ink-sizes></span><span class="ink-group ink-picked" hidden><span></span>${btn('data-ink-copysel','Copy','M9 9h11v11H9zM5 15H4V4h11v1')}${btn('data-ink-delsel','Delete','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')}</span><span class="ink-group ink-end">${btn('data-ink-open="box"','My pens','M3 9h18v11H3zM7 9V4l1.5-2L10 4v5M14 9V4l1.5-2L17 4v5M9 14h6')}${btn('data-ink-open="more"','More','M5 12h.01M12 12h.01M19 12h.01')}</span><div class="ink-panel" data-panel="tool" hidden></div><div class="ink-panel ink-palette" data-panel="color" hidden></div><div class="ink-panel" data-panel="box" hidden></div><div class="ink-panel" data-panel="paper" hidden></div><div class="ink-panel" data-panel="more" hidden><h4>More</h4><button type="button" class="ink-row" data-ink-open="paper"><i class="ink-sheet"></i>Paper<small></small></button><button type="button" class="ink-row" data-ink-finger title="When off, only the pen writes and a finger scrolls.">Finger writing<i class="ink-switch"></i></button><button type="button" class="ink-row" data-note-preview>${tbIco('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}<span>Preview the note</span></button></div><span class="ink-status" role="status"></span>`;
  // Each tool's color, size and style, and the quick colors, as last used on this device.
  const q=s=>tools.querySelector(s),pick={pen:{color:INK_COLORS[0][1],size:42,style:'pen',smooth:0},fancy:{color:'#e0559f',size:70,style:'hearts',mix:false,smooth:0},hl:{color:HIGHLIGHTS[0][1],size:280,style:'hl',smooth:0},shape:{color:INK_COLORS[0][1],size:42,style:'line'},erase:{size:90,style:'whole',only:false,back:false,scribble:false},lasso:{}};
  const quick={pen:INK_COLORS.map(x=>x[1]),hl:HIGHLIGHTS.map(x=>x[1])},recent={pen:[],hl:[]};
@@ -2498,7 +2521,12 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done,hist
   setPicked(pad.strokes.filter(s=>inkWithin(s,loop,view.shift?.(s))>.5));
   if(!picked.size)toast('Nothing is inside. Draw a circle around your handwriting.',3000);
  };
+ // A paper as a small picture; the ones with something at the left are shown smaller, so it can be seen.
+ const sheetCss=(k,tint,px)=>{const s=inkPaperCss(k,tint,px,1.8);return `background-color:${s.backgroundColor};background-image:${s.backgroundImage.replace(/"/g,'&quot;')};background-size:${s.backgroundSize}`};
  const PANEL={
+  paper(){
+   return `<h4>Paper</h4><b>Color</b><div class="ink-tints" role="group" aria-label="Paper color">${INK_TINTS.map(([k,n,c])=>`<button type="button" data-ink-tint="${k}" title="${n}" aria-label="${n}" aria-pressed="${k===pad.tint}" style="--c:${c}"></button>`).join('')}</div><b>Style</b><div class="ink-papers">${INK_PAPERS.map(([k,n])=>`<button type="button" data-ink-paper="${k}" aria-pressed="${k===pad.paper}"><i style="${sheetCss(k,pad.tint,k==='cornell'?90:k==='check'||k==='margin'?45:k==='music'?48:36)}"></i>${n}</button>`).join('')}</div>`;
+  },
   tool(){
    const p=pick[tool],art=tool==='pen'||tool==='hl',list=INK_STYLES[tool],style=([k,n])=>`<button type="button" class="${art?'ink-pen':'ink-style'}" data-ink-style="${k}" title="${n}" aria-label="${n}" aria-pressed="${k===p.style}">${art?penArt(k):sample(tool,k)}</button>`;
    const kinds=tool==='fancy'?`<b>Cute</b><div class="ink-kinds is-fancy">${list.slice(0,10).map(style).join('')}</div><b>Colorful</b><div class="ink-kinds is-fancy">${list.slice(10).map(style).join('')}</div>`:`<div class="ink-kinds ${art?'is-pens':'is-'+tool}">${list.map(style).join('')}</div>`;
@@ -2521,7 +2549,8 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done,hist
   if(!lasso)q('[data-ink-sizes]').innerHTML=INK_SIZES[tool].map(([n,w],i)=>`<button type="button" class="ink-btn" data-ink-size="${w}" title="${n}" aria-label="${n}" aria-pressed="${w===p.size}"><i class="${tool==='erase'?'is-ring':''}" style="--d:${[5,9,14][i]}px"></i></button>`).join('');
   q('.ink-picked').hidden=!lasso;q('.ink-picked>span').textContent=picked.size?'':'Circle what you want to select';q('[data-ink-copysel]').hidden=q('[data-ink-delsel]').hidden=!picked.size;
   // The tool's own window is kept ready; the others are filled when they open.
-  const keys={tool:lasso?'':tool+p.color+p.style+p.mix+p.only+p.back+p.scribble+quick[kind()].join(),color:open==='color'||!lasso?tool+p.color+p.mix+quick[kind()].join():'',box:open==='box'?JSON.stringify(box)+boxEdit:''};
+  const keys={tool:lasso?'':tool+p.color+p.style+p.mix+p.only+p.back+p.scribble+quick[kind()].join(),color:open==='color'||!lasso?tool+p.color+p.mix+quick[kind()].join():'',box:open==='box'?JSON.stringify(box)+boxEdit:'',paper:open==='paper'?pad.paper+pad.tint:''};
+  q('[data-ink-open="paper"] small').textContent=INK_PAPERS.find(x=>x[0]===pad.paper)[1];q('.ink-sheet').style.backgroundColor=inkTint(pad.tint);
   for(const w of tools.querySelectorAll('.ink-panel')){
    const k=w.dataset.panel;if(keys[k]&&w.dataset.for!==keys[k]){w.dataset.for=keys[k];w.innerHTML=PANEL[k]()}
    w.hidden=k!==open;
@@ -2536,7 +2565,7 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done,hist
   tools.querySelectorAll('[data-ink-open]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.inkOpen===open)));q(`[data-ink-tool="${tool}"]`).setAttribute('aria-expanded',String(open==='tool'));
   if(open){
    // Under the button it belongs to, inside the bar.
-   const to=open==='tool'?q(`[data-ink-tool="${tool}"]`):open==='color'?q('[data-ink-colors]'):q(`[data-ink-open="${open}"]`),win=q(`[data-panel="${open}"]`),b=tools.getBoundingClientRect(),t=to.getBoundingClientRect();
+   const to=open==='tool'?q(`[data-ink-tool="${tool}"]`):open==='color'?q('[data-ink-colors]'):q(`[data-ink-open="${open==='paper'?'more':open}"]`),win=q(`[data-panel="${open}"]`),b=tools.getBoundingClientRect(),t=to.getBoundingClientRect();
    win.style.left=Math.max(0,Math.min(b.width-win.offsetWidth,t.left-b.left+t.width/2-win.offsetWidth/2))+'px';
    // Never past the bottom of the note's window or the screen; what doesn't fit scrolls inside.
    const end=Math.min(innerHeight,tools.closest('.modal')?.getBoundingClientRect().bottom??1e9);win.style.maxHeight=Math.max(230,end-b.bottom-26)+'px';
@@ -2658,6 +2687,11 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done,hist
   }
   if('inkOpen' in d)return show(open===d.inkOpen?'':d.inkOpen);
   if('inkFlag' in d){pick[tool][d.inkFlag]=!pick[tool][d.inkFlag];keepPick();if(d.inkFlag==='scribble'&&pick.erase.scribble)toast('Scribble over your writing with the pen to erase it.',2600);return paint()}
+  if('inkPaper' in d||'inkTint' in d){
+   // The window stays open, so papers can be tried one after another.
+   if('inkPaper' in d)pad.paper=d.inkPaper;else pad.tint=d.inkTint;
+   setPicked([]);onPaper();const y=q('[data-panel="paper"]').scrollTop;paint();q('[data-panel="paper"]').scrollTop=y;return q(`[data-ink-${'inkPaper' in d?'paper':'tint'}="${d.inkPaper||d.inkTint}"]`).focus({preventScroll:true});
+  }
   if('inkKeep' in d){
    const p=pick[tool],n={tool,style:p.style,color:p.color,size:p.size,mix:mixed(),smooth:p.smooth},id=x=>[x.tool,x.style,x.color,x.size,!!x.mix].join();
    if(box.some(x=>id(x)===id(n)))return toast('This pen is already in My pens.');
@@ -2685,8 +2719,7 @@ function inkPad({bar,el,view,steady,strokes,paper,maxH,changed,onPaper,done,hist
  });
  tools.addEventListener('input',e=>{const k=e.target.matches('[data-ink-range]')?'size':e.target.matches('[data-ink-smooth]')?'smooth':'';if(k){pick[tool][k]=+e.target.value;keepPick();paint()}});
  tools.addEventListener('change',e=>{if(e.target.matches('[data-ink-own]')&&isHex(e.target.value)){useColor(tool==='hl'?pastelColor(e.target.value):e.target.value);paint()}});
- q('.ink-paper').onchange=e=>{pad.paper=e.target.value;inkPref(INK_PAPER_KEY,pad.paper);onPaper()};
- const pad={strokes,paper,lastPen:0,down,cancel,paint,undo:()=>step(undo,redo),redo:()=>step(redo,undo),
+ const pad={strokes,paper,tint,lastPen:0,down,cancel,paint,undo:()=>step(undo,redo),redo:()=>step(redo,undo),
   // Escape closes the open window first, then lets go of what is selected.
   escape(){if(open){show('');return true}if(picked.size){setPicked([]);return true}return false},
   remove(){if(!picked.size)return false;deletePicked();return true},
@@ -2749,7 +2782,6 @@ function inkSaver({src,dirty,setId,status}){
 }
 // The writing and typing tools differ in height: scroll by the difference, so the note stays put under the pen.
 const inkSteady=(editor,scroller)=>fn=>{const y=editor.getBoundingClientRect().top;fn();const d=editor.getBoundingClientRect().top-y;if(d)scroller.scrollTo({top:scroller.scrollTop+d,behavior:'instant'})};
-const inkPaper=()=>INK_PAPERS.some(([k])=>k===inkPref(INK_PAPER_KEY))?inkPref(INK_PAPER_KEY):'blank';
 const isBlankNode=n=>n.nodeType===3?!n.textContent.trim():n.nodeType!==1||(!n.textContent.trim()&&!n.matches('img,table,hr')&&!n.querySelector('img,table,hr,li'));
 /* ---- Handwriting inside a typed note ----
  Typed notes are for typing: new drawings are made in page notes. Drawings that are already in a typed note stay,
@@ -2761,24 +2793,26 @@ function startWriting(editor,img){
  if(writing)writing.finish();
  const host=editor.closest('.note-sheet'),bar=document.querySelector(`.editor-toolbar[data-target="${editor.id}"]`);if(!host||!bar)return false;
  const scroller=editor.closest('.modal')||document.scrollingElement;
- const editId=img.dataset.img||'';let firstStrokes=[],firstSrc='',firstPaper=inkPaper();
+ const editId=img.dataset.img||'';let firstStrokes=[],firstSrc='',firstPaper='blank',firstTint='white';
  if(editId){
   firstSrc=imgCache.get(editId)||img.getAttribute('src')||'';const saved=readInk(firstSrc);
   if(!saved)return false;
-  firstStrokes=saved.strokes;firstPaper=saved.paper;
+  firstStrokes=saved.strokes;firstPaper=saved.paper;firstTint=saved.tint;
  }
  const page=document.createElement('div');page.className='ink-page';page.innerHTML='<canvas></canvas><canvas class="ink-live"></canvas>';host.append(page);
  const [base,live]=page.querySelectorAll('canvas'),bx=base.getContext('2d'),lx=live.getContext('2d');
  let pageH=INK_H,k=1,shown=null,shownW=0;// k: canvas pixels per page unit
  const draw=(ctx,s)=>{ctx.strokeStyle=s.color;ctx.lineCap=ctx.lineJoin='round';ctx.globalCompositeOperation=s.hl&&ctx===bx?'multiply':'source-over';for(const p of s.parts){ctx.lineWidth=p.w;ctx.strokeStyle=p.c||s.color;ctx.globalAlpha=p.o||1;ctx.setLineDash(p.dash?p.dash.split(' ').map(Number):[]);if(p.f){ctx.fillStyle=p.c;ctx.fill(p.path)}ctx.stroke(p.path)}ctx.globalAlpha=1;ctx.setLineDash([]);ctx.globalCompositeOperation='source-over'};
+ // The paper's lines over the whole page, kept until the paper or the height changes.
+ let lines={};
+ const paperLines=()=>{
+  const t=inkTile(pad.paper,true);if(!t)return [];
+  return t.p.map(([d,w,o,c='#4a6b82'])=>{const one=new Path2D(d),path=new Path2D();for(let y=0;y<pageH;y+=t.h)for(let x=0;x<INK_W;x+=t.w)path.addPath(one,new DOMMatrix([1,0,0,1,x,y]));return {path,w,o,c}});
+ };
  const redraw=()=>{
-  bx.setTransform(k,0,0,k,0,0);bx.fillStyle='#fff';bx.fillRect(0,0,INK_W,pageH);
-  bx.strokeStyle='#d5dfe6';bx.lineWidth=12;bx.beginPath();
-  const paper=pad.paper,step=paper==='lined'?400:300;
-  if(paper==='lined'||paper==='grid')for(let y=step-6;y<pageH;y+=step){bx.moveTo(0,y);bx.lineTo(INK_W,y)}
-  if(paper==='grid')for(let x=step-6;x<INK_W;x+=step){bx.moveTo(x,0);bx.lineTo(x,pageH)}
-  bx.stroke();
-  if(paper==='dots'){bx.fillStyle='#b9c6cf';for(let y=150;y<pageH;y+=300)for(let x=150;x<INK_W;x+=300)bx.fillRect(x-14,y-14,28,28)}
+  bx.setTransform(k,0,0,k,0,0);bx.fillStyle=inkTint(pad.tint);bx.fillRect(0,0,INK_W,pageH);
+  const key=pad.paper+pageH;if(lines.key!==key)lines={key,list:paperLines()};
+  bx.lineCap='round';for(const l of lines.list){bx.globalAlpha=l.o;bx.strokeStyle=l.c;bx.lineWidth=l.w;bx.stroke(l.path)}bx.globalAlpha=1;
   pad.strokes.forEach(s=>draw(bx,s));
  };
  // Keeps the canvas over the picture, wherever the text around it moves it.
@@ -2800,11 +2834,11 @@ function startWriting(editor,img){
   add(s){if(s.box[3]>pageH-INK_ROOM/2&&roomFor(s.box[3]))layout();else draw(bx,s)},
   redraw(){roomFor(bottom())?layout():redraw()},
   pan(dx,dy){scroller.scrollTop-=dy}};
- const steady=inkSteady(editor,scroller),dirty=()=>pad.strokes!==firstStrokes||(pad.paper!==firstPaper&&pad.strokes.length>0);
+ const steady=inkSteady(editor,scroller),dirty=()=>pad.strokes!==firstStrokes||((pad.paper!==firstPaper||pad.tint!==firstTint)&&pad.strokes.length>0);
  const noteChanged=()=>editor.dispatchEvent(new Event('input',{bubbles:true}));
  const changed=()=>{if(img.isConnected)saver.soon();else{saver.keep();stop()}};// disconnected: the note was redrawn underneath
- const pad=inkPad({bar,el:page,view,steady,strokes:firstStrokes,paper:firstPaper,maxH:INK_MAX_H,changed,onPaper(){redraw();if(pad.strokes.length)changed()},done:t=>finish(t)});
- const saver=inkSaver({src:()=>inkSvg(pad.strokes,pad.paper),dirty,status:pad.status,setId(id){const isNew=img.dataset.img!==id;img.dataset.img=id;delete img.dataset.inkBlank;if(isNew)noteChanged()}});
+ const pad=inkPad({bar,el:page,view,steady,strokes:firstStrokes,paper:firstPaper,tint:firstTint,maxH:INK_MAX_H,changed,onPaper(){redraw();if(pad.strokes.length)changed()},done:t=>finish(t)});
+ const saver=inkSaver({src:()=>inkSvg(pad.strokes,pad.paper,pad.tint),dirty,status:pad.status,setId(id){const isNew=img.dataset.img!==id;img.dataset.img=id;delete img.dataset.inkBlank;if(isNew)noteChanged()}});
  const stop=()=>{off();saver.stop();sizes.disconnect();page.remove();pad.hide();writing=null};
  const finish=(type=false)=>{
   pad.endStroke();
@@ -2894,7 +2928,7 @@ async function setupPage(prefix){
  sheet.append(editor);const hlLayer=layer('is-hl'),penLayer=layer('is-pen'),liveHl=layer('is-hl'),livePen=layer('is-pen');sheet.append(cover);
  if(!editor.childNodes.length)editor.innerHTML='<p><br></p>';
  let strokes=[],locked=!!note.ink,loading=locked,startSoon=false,zoom=1,fit=true;
- const setPaper=p=>{sheet.dataset.paper=INK_PAPERS.some(([k])=>k===p)?p:'blank'};setPaper(note.paper);
+ const setPaper=(p,c)=>{const d=sheet.dataset;d.paper=inkIn(INK_PAPERS,p);d.tint=inkIn(INK_TINTS,c);Object.assign(sheet.style,inkPaperCss(d.paper,d.tint,PAGE_UNIT))};setPaper(note.paper,note.tint);
  /* Zoom */
  const fitZoom=()=>Math.min(1.25,((viewEl.clientWidth||PAGE_W+6)-6)/PAGE_W);
  const sizeUp=()=>{size.style.width=PAGE_W*zoom+'px';size.style.height=sheet.offsetHeight*zoom+'px'};
@@ -2997,7 +3031,7 @@ async function setupPage(prefix){
  const saveNote=()=>{const n=resolveNote(prefix);if(!n||n.id!==note.id)return;n.body=editorBodyHtml(editor);n.updated=Date.now();markEditedNow();save()};
  /* One saver per stretch of changes, whether from writing or from ink following edited text. settle() ends it. */
  let saver=null,savedStrokes=strokes,savedId=note.ink||'',status=()=>{};
- const keeper=()=>saver??=inkSaver({dirty:()=>strokes!==savedStrokes,status:t=>status(t),src:()=>inkSvg(strokes,sheet.dataset.paper,PAGE_MAX_INK),setId(id){if(note.ink!==id){note.ink=id;saveNote()}}});
+ const keeper=()=>saver??=inkSaver({dirty:()=>strokes!==savedStrokes,status:t=>status(t),src:()=>inkSvg(strokes,sheet.dataset.paper,sheet.dataset.tint,PAGE_MAX_INK),setId(id){if(note.ink!==id){note.ink=id;saveNote()}}});
  const settle=()=>{
   if(!saver)return;const s=saver;saver=null;s.stop();
   if(strokes===savedStrokes||!strokes.length){
@@ -3040,8 +3074,9 @@ async function setupPage(prefix){
    }};
   const changed=()=>{strokes=pad.strokes;show();keeper().soon();if(!sheet.isConnected){stop();settle()}};
   history.mark=textNow();
-  const pad=inkPad({bar,history,el:cover,view,steady:inkSteady(editor,scroller),strokes,paper:sheet.dataset.paper,maxH:PAGE_MAX_INK,changed,
-   onPaper(){setPaper(pad.paper);note.paper=pad.paper;saveNote()},done:t=>finish(t)});
+  const pad=inkPad({bar,history,el:cover,view,steady:inkSteady(editor,scroller),strokes,paper:sheet.dataset.paper,tint:sheet.dataset.tint,maxH:PAGE_MAX_INK,changed,
+   // Some papers move the typed text aside; the ink on it goes along.
+   onPaper(){look();setPaper(pad.paper,pad.tint);follow();pad.strokes=strokes;note.paper=pad.paper;pad.tint==='white'?delete note.tint:note.tint=pad.tint;saveNote()},done:t=>finish(t)});
   const stop=()=>{off();status=()=>{};sheet.classList.remove('is-writing');pad.hide();writing=null};
   const finish=(type=false)=>{
    pad.endStroke();strokes=pad.strokes;stop();settle();look();
