@@ -345,7 +345,8 @@ const pdfButtonHtml=prefix=>`${resolveNote(prefix)?.page?'':`<button type="butto
 // Save as PDF: print only this note (title, subject, date, text and pictures) from a hidden frame. The print
 // dialog's "Save as PDF" destination makes the file; the frame's title becomes the suggested file name.
 const PRINT_CSS=()=>`@page{margin:18mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:12pt/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#17212b}h1{font-size:22pt;line-height:1.2;margin:0 0 4pt}.meta{color:#6c7785;font-size:10pt;margin:0 0 16pt;padding-bottom:10pt;border-bottom:1px solid #e4e9ed}h2{font-size:15pt;margin:14pt 0 4pt}h3{font-size:13pt;margin:12pt 0 4pt}p{margin:0 0 8pt}ul,ol{margin:0 0 8pt;padding-left:18pt}blockquote{margin:8pt 0;padding:6pt 12pt;border-left:3px solid ${userAccent()};background:${tintColor(userAccent(),.08)};color:#4a5560}a{color:${isLightColor(userAccent())?'#33505c':userAccent()}}img{max-width:100%;max-height:230mm;border-radius:6px;margin:4pt 0;break-inside:avoid}h1,h2,h3{break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6pt 0 10pt;break-inside:auto}tr{break-inside:avoid}td,th{border:1px solid #cfd7dd;padding:5pt 7pt;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f6f8}`;
-const PAGE_PRINT_CSS='html,body{background:#fff!important;height:auto!important;overflow:visible!important}main{display:block}.note-sheet{all:unset;display:block}.page-sheet{zoom:.82;box-shadow:none!important;border-radius:0!important}.page-sheet .note-editor{min-height:0!important;padding-bottom:0!important}.page-cover{display:none}';
+const PAGE_PRINT_CSS='html,body{background:#fff!important;height:auto!important;overflow:visible!important}main{display:block}.note-sheet{all:unset;display:block}.page-sheet{zoom:.82;box-shadow:none!important;border-radius:0!important}.page-sheet .note-editor{min-height:0!important;padding-bottom:0!important}.page-cover{display:none}.page-sheet{isolation:isolate}.print-paper{position:absolute;left:0;top:0;width:800px;height:100%;overflow:hidden;z-index:-1}';
+const PAGE_PRINT_H=990;// fits under the title on A4 and Letter
 async function saveNoteAsPdf(prefix){
  const n=resolveNote(prefix),body=$('#'+prefix+'Body');if(!n||!body)return;
  const title=($('#'+prefix+'Title')?.value||n.title||'').trim()||'Untitled note';
@@ -354,9 +355,13 @@ async function saveNoteAsPdf(prefix){
  // Pictures not yet shown in the editor are fetched; one that can't be found is left out.
  // A page note prints as its sheet, ink included, with the app's own styles so the text wraps the same.
  const sheet=body.closest('.page-sheet'),c=(sheet||body).cloneNode(true);
- if(sheet){c.style.transform='';c.style.minHeight=Math.max(0,parseFloat(c.style.minHeight)>PAGE_MIN_H?parseFloat(c.style.minHeight)-200:0)+'px';c.classList.remove('is-writing')}
+ if(sheet){c.style.transform='';c.style.minHeight=Math.max(0,parseFloat(c.style.minHeight)>PAGE_MIN_H?parseFloat(c.style.minHeight)-200:0)+'px';c.classList.remove('is-writing','is-empty');
+  // Colored or lined paper fills at least one printed page, also when there is little or no text.
+  const {paper,tint}=c.dataset,h=Math.ceil(sheet.offsetHeight*PAGE_UNIT);if(paper!=='blank'||tint!=='white')c.style.minHeight=Math.max(PAGE_PRINT_H,parseFloat(c.style.minHeight))+'px';
+  c.style.backgroundImage='none';c.insertAdjacentHTML('afterbegin',inkPaperPrint(paper,h))}
  const styles=sheet?[...document.querySelectorAll('link[rel="stylesheet"]')].map(l=>`<link rel="stylesheet" href="${esc(l.href)}">`).join(''):'';
  await Promise.all([...c.querySelectorAll('img[data-img]')].map(async i=>{if(!i.getAttribute('src')){const s=await loadImageSrc(i.dataset.img);if(s)i.src=s;else i.remove()}}));
+ c.querySelectorAll('img[data-drawing]').forEach(i=>{i.src=inkPrintSrc(i.src)});
  document.querySelectorAll('iframe.print-frame').forEach(f=>f.remove());
  const f=document.createElement('iframe');f.className='print-frame';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
  document.body.appendChild(f);
@@ -2152,6 +2157,16 @@ function inkTile(paper,small=false){
  return null;
 }
 const inkTileHtml=(t,strong=1)=>t.p.map(([d,w,o,c='#4a6b82'])=>`<path d='${d}' stroke='${c}' stroke-opacity='${Math.min(1,o*strong)}' stroke-width='${w*strong}' stroke-linecap='round' fill='none'/>`).join('');
+/* The paper of a printed page, height in page units. Browsers print backgrounds and patterns as blurry pictures, so here
+   every line is drawn for real, and a little darker, as thin pale lines hardly show in print. */
+function inkPrintLines(paper,height,small=false){
+ const t=inkTile(paper,small);if(!t)return '';
+ const all=d=>{let s='';for(let y=0;y<height;y+=t.h)for(let x=0;x<INK_W;x+=t.w)s+=d.replace(/M(-?[\d.]+) (-?[\d.]+)/g,(_,a,b)=>`M${+a+x} ${+b+y}`).replace(/L(-?[\d.]+) (-?[\d.]+)/g,(_,a,b)=>`L${+a+x} ${+b+y}`);return s};
+ return inkTileHtml({p:t.p.map(([d,w,o,c])=>[all(d.replace('M0 0h400','')),w,Math.min(1,o*1.7),c])});
+}
+const inkPaperPrint=(paper,height)=>`<svg class="print-paper" viewBox="0 0 ${INK_W} ${height}" preserveAspectRatio="xMinYMin slice" aria-hidden="true">${inkPrintLines(paper,height)}</svg>`;
+// A drawing from a typed note, for print.
+const inkPrintSrc=src=>{const d=readInk(src);return d?.strokes.length&&d.paper!=='blank'?inkSvg(d.strokes,d.paper,d.tint,INK_MAX_H,true):src};
 // The same tile as a CSS background; px is how many page units make one CSS pixel.
 const inkPaperCss=(paper,tint,px,strong=1)=>{const t=inkTile(paper);return {backgroundColor:inkTint(tint),backgroundImage:t?`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${t.w/px}' height='${t.h/px}' viewBox='0 0 ${t.w} ${t.h}'>${inkTileHtml(t,strong)}</svg>`).replace(/'/g,'%27')}")`:'none',backgroundSize:t?`${t.w/px}px ${t.h/px}px`:'auto'}};
 const INK_PEN_KEY='jasync-pen-only';
@@ -2385,9 +2400,9 @@ function inkShape(kind,[x0,y0],[x1,y1],w){
 }
 const inkAttrs=p=>({'stroke-width':p.w,...(p.c?{stroke:p.c}:{}),...(p.f?{fill:p.c}:{}),...(p.o?{'stroke-opacity':p.o}:{}),...(p.dash?{'stroke-dasharray':p.dash}:{}),d:p.d});
 const inkPartsHtml=parts=>parts.map(p=>`<path ${Object.entries(inkAttrs(p)).map(([k,v])=>`${k}='${v}'`).join(' ')}/>`).join('');
-function inkSvg(strokes,paper,tint='white',maxH=INK_MAX_H){
+function inkSvg(strokes,paper,tint='white',maxH=INK_MAX_H,print=false){
  const h=Math.min(maxH,Math.max(2400,Math.ceil(Math.max(...strokes.map(s=>s.box[3]+(s.y||0)))+400)));
- const tile=inkTile(paper,true),bg=tile?`<defs><pattern id='p' width='${tile.w}' height='${tile.h}' patternUnits='userSpaceOnUse'>${inkTileHtml(tile)}</pattern></defs><rect width='${INK_W}' height='${h}' fill='url(#p)'/>`:'';
+ const tile=inkTile(paper,true),bg=print?inkPrintLines(paper,h,true):tile?`<defs><pattern id='p' width='${tile.w}' height='${tile.h}' patternUnits='userSpaceOnUse'>${inkTileHtml(tile)}</pattern></defs><rect width='${INK_W}' height='${h}' fill='url(#p)'/>`:'';
  const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='${Math.round(h/10)}' viewBox='0 0 ${INK_W} ${h}' data-paper='${paper}' data-tint='${tint}'><rect width='${INK_W}' height='${h}' fill='${inkTint(tint)}'/>${bg}<g fill='none' stroke-linecap='round' stroke-linejoin='round'>${strokes.map(s=>`<g stroke='${s.color}'${s.x||s.y?` transform='translate(${s.x||0} ${s.y||0})'`:''}${s.hl?` class='hl' style='mix-blend-mode:multiply'`:''}${s.at?` data-at='${s.at.join(' ').replace(/,/g,' ')}'`:''}>${inkPartsHtml(s.parts)}</g>`).join('')}</g></svg>`;
  return 'data:image/svg+xml,'+svg.replace(/[%#<>"]/g,encodeURIComponent);
 }
